@@ -4,21 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>吴青峰 2026 · 休眠跳格子漫游记</title>
-  <meta name="description" content="跟着像素小人沿着 1 月到 12 月的四季小路一路跳格子、拆礼物盒击掌、钻被窝休眠，最后放个假烟花、推开窗，拍响大闹钟叫他起床！" />
+  <meta name="description" content="吴青峰 2026 年度 HD-2D 跳格子漫游 H5：沿四季立体棋盘一步步跳、踩开机关格子、翻阅当月多件大事，最后推开清晨的窗，全网一起拍响大闹钟叫他起床！" />
   <style>
     :root {
-      --ink: #1e2723;
-      --ink-soft: #4e5c55;
-      --cream: #fcf8ef;
-      --paper: #f4ede0;
-      --pine: #24614d;
-      --pine-dark: #164032;
-      --sun: #e09128;
-      --sun-dark: #a6620c;
-      --coral: #cf4e3c;
-      --coral-dark: #942e20;
-      --sleep: #4c698c;
-      --border: #232d28;
+      --ink: #1d2622;
+      --ink-soft: #48564f;
+      --ink-muted: #707e77;
+      --cream: #fcf9f2;
+      --paper: #f3ece0;
+      --pine: #22604c;
+      --pine-dark: #154032;
+      --pine-soft: #e0efe9;
+      --coral: #cf4c3a;
+      --coral-dark: #8e291b;
+      --coral-soft: #fce6e2;
+      --amber: #d98b24;
+      --amber-soft: #fbf0da;
+      --sleep: #45658a;
+      --sleep-soft: #e4edf7;
+      --border: #24302a;
       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -32,13 +36,17 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #17201c;
+      background: #141c19;
       font-family: var(--font-sans);
       color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
 
-    /* Fullscreen Phone-First Game Frame */
-    .game-frame {
+    button { font-family: inherit; cursor: pointer; }
+
+    /* Fullscreen Phone-First Stage */
+    .stage-frame {
       position: relative;
       width: 100%;
       max-width: 460px;
@@ -46,30 +54,28 @@
       height: 100vh;
       margin: 0 auto;
       overflow: hidden;
-      background: #dfe9df;
-      box-shadow: 0 0 48px rgba(0, 0, 0, 0.45);
+      background: #e2ece4;
+      box-shadow: 0 0 56px rgba(0, 0, 0, 0.5);
     }
 
-    /* Main Fullscreen Pixel World Canvas */
+    /* Retina HD Canvas (No blur, crisp DPR scaling) */
     #worldCanvas {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       display: block;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
     }
 
     /* =====================================================
-       MINIMAL FLOATING HUD (Zero heavy top/middle boxes)
+       CRISP FLOATING HUD (High contrast, zero blur)
        ===================================================== */
-    .floating-hud {
+    .top-hud {
       position: absolute;
       top: calc(12px + env(safe-area-inset-top, 0px));
-      left: 12px;
-      right: 12px;
-      z-index: 15;
+      left: 14px;
+      right: 14px;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -77,139 +83,134 @@
       pointer-events: none;
     }
 
-    .hud-pill {
+    .hud-chip {
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
+      gap: 8px;
+      height: 36px;
+      padding: 0 13px;
       border-radius: 999px;
-      background: rgba(252, 248, 239, 0.88);
-      backdrop-filter: blur(8px);
+      background: var(--cream);
       border: 1.5px solid var(--border);
-      box-shadow: 0 3px 0 rgba(30, 39, 35, 0.16);
-      font-size: 0.76rem;
+      box-shadow: 0 3px 0 rgba(29, 38, 34, 0.16);
+      font-size: 13px;
       font-weight: 700;
       color: var(--ink);
+      white-space: nowrap;
     }
 
-    .hud-progress-dots {
+    .hud-dots {
       display: inline-flex;
-      gap: 3px;
       align-items: center;
+      gap: 3px;
     }
-
-    .p-dot {
+    .h-dot {
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: rgba(30, 39, 35, 0.22);
+      background: rgba(29, 38, 34, 0.2);
       transition: all 220ms ease;
     }
-    .p-dot.done { background: var(--pine); }
-    .p-dot.now { width: 12px; border-radius: 999px; background: var(--coral); }
+    .h-dot.done { background: var(--pine); }
+    .h-dot.now { width: 14px; border-radius: 999px; background: var(--coral); }
 
-    .hud-right {
+    .hud-btns {
       display: flex;
-      gap: 6px;
+      gap: 7px;
       pointer-events: auto;
     }
 
-    .hud-btn {
-      padding: 6px 10px;
+    .hud-action {
+      height: 36px;
+      padding: 0 12px;
       border-radius: 999px;
-      background: rgba(252, 248, 239, 0.88);
-      backdrop-filter: blur(8px);
+      background: var(--cream);
       border: 1.5px solid var(--border);
-      box-shadow: 0 3px 0 rgba(30, 39, 35, 0.16);
-      font-size: 0.72rem;
+      box-shadow: 0 3px 0 rgba(29, 38, 34, 0.16);
+      font-size: 13px;
       font-weight: 700;
       color: var(--ink);
-      cursor: pointer;
+      white-space: nowrap;
     }
-    .hud-btn:active { transform: translateY(1px); }
+    .hud-action:active { transform: translateY(1px); }
 
     /* =====================================================
-       START TITLE OVERLAY
+       OPENING COVER OVERLAY
        ===================================================== */
-    .title-overlay {
+    .cover-screen {
       position: absolute;
       inset: 0;
-      z-index: 30;
+      z-index: 35;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      padding: 28px 22px calc(38px + env(safe-area-inset-bottom, 0px));
-      background: linear-gradient(180deg, rgba(22, 34, 29, 0.08) 0%, rgba(22, 34, 29, 0.36) 52%, rgba(22, 34, 29, 0.86) 100%);
-      color: #fcf8ef;
+      padding: 32px 24px calc(42px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(180deg, rgba(18, 29, 25, 0.08) 0%, rgba(18, 29, 25, 0.42) 52%, rgba(18, 29, 25, 0.9) 100%);
+      color: #fcf9f2;
       text-align: center;
       transition: opacity 420ms ease, transform 420ms ease;
     }
-    .title-overlay.fade-out {
+    .cover-screen.away {
       opacity: 0;
       pointer-events: none;
       transform: scale(1.03);
     }
 
-    .title-tag {
+    .cover-pill {
       font-family: var(--font-mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.12em;
-      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      padding: 4px 12px;
       border-radius: 999px;
-      background: rgba(252, 248, 239, 0.18);
-      border: 1px solid rgba(252, 248, 239, 0.35);
-      margin-bottom: 12px;
+      background: rgba(252, 249, 242, 0.18);
+      border: 1px solid rgba(252, 249, 242, 0.4);
+      margin-bottom: 14px;
     }
 
-    .title-h1 {
+    .cover-h1 {
       margin: 0;
       font-family: var(--font-serif);
-      font-size: 2rem;
+      font-size: 32px;
       font-weight: 700;
       line-height: 1.25;
       letter-spacing: 0.02em;
-      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
     }
 
-    .title-desc {
-      margin: 12px 0 24px;
-      font-size: 0.88rem;
-      line-height: 1.68;
-      color: rgba(252, 248, 239, 0.88);
+    .cover-desc {
+      margin: 14px 0 26px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: rgba(252, 249, 242, 0.92);
       max-width: 30ch;
     }
 
-    .start-btn {
+    .cover-start-btn {
       width: 100%;
-      max-width: 280px;
-      height: 52px;
+      max-width: 290px;
+      height: 54px;
       border-radius: 14px;
       border: 2px solid #16241e;
-      background: #e39a32;
-      color: #1c2420;
-      font-size: 1rem;
+      background: #e59b32;
+      color: #1d2622;
+      font-size: 16px;
       font-weight: 800;
       letter-spacing: 0.04em;
-      box-shadow: 0 5px 0 #9d6010, 0 10px 24px rgba(0, 0, 0, 0.28);
-      cursor: pointer;
-      transition: transform 100ms ease, box-shadow 100ms ease;
+      box-shadow: 0 5px 0 #9c5e0c, 0 12px 26px rgba(0, 0, 0, 0.3);
     }
-    .start-btn:active {
-      transform: translateY(3px);
-      box-shadow: 0 2px 0 #9d6010;
-    }
+    .cover-start-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9c5e0c; }
 
     /* =====================================================
-       INTERACTIVE PROMPTS & RPG EVENT DIALOG (Bottom Overlay)
+       BOTTOM INTERACTION DOCK (Flip-Tile Prompt + Multi-Card Stack)
        ===================================================== */
     .bottom-dock {
       position: absolute;
       left: 14px;
       right: 14px;
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-      z-index: 20;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      z-index: 22;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -217,455 +218,513 @@
       pointer-events: none;
     }
 
-    /* Floating tap-to-open gift prompt */
-    .tap-gift-btn {
+    /* Tap-to-flip tile button */
+    .flip-prompt-btn {
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 13px 24px;
+      height: 50px;
+      padding: 0 26px;
       border-radius: 999px;
       border: 2px solid var(--border);
-      background: #f5b342;
-      color: #1e2723;
-      font-size: 0.96rem;
+      background: #f2af3d;
+      color: #1d2622;
+      font-size: 16px;
       font-weight: 800;
-      box-shadow: 0 5px 0 #a36812, 0 10px 22px rgba(0, 0, 0, 0.22);
-      cursor: pointer;
-      animation: pulseBob 1.3s ease-in-out infinite;
+      box-shadow: 0 5px 0 #a3670f, 0 12px 24px rgba(0, 0, 0, 0.22);
+      animation: gentleBob 1.3s ease-in-out infinite;
     }
-    .tap-gift-btn:active { transform: translateY(3px); }
+    .flip-prompt-btn:active { transform: translateY(3px); }
 
-    @keyframes pulseBob {
+    @keyframes gentleBob {
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-4px); }
     }
 
-    /* RPG Pop-up Story Dialog Card (Only appears when interacting!) */
-    .rpg-dialog {
+    /* Crisp Story Sheet with Multi-Event Swipeable Carousel */
+    .story-sheet {
       pointer-events: auto;
       width: 100%;
-      background: rgba(252, 248, 239, 0.96);
-      backdrop-filter: blur(10px);
+      background: var(--cream);
       border: 2px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 15px 13px;
-      box-shadow: 0 6px 0 rgba(30, 39, 35, 0.2), 0 14px 30px rgba(0, 0, 0, 0.18);
+      border-radius: 18px;
+      padding: 14px 15px 14px;
+      box-shadow: 0 6px 0 rgba(29, 38, 34, 0.18), 0 16px 34px rgba(0, 0, 0, 0.18);
       opacity: 0;
-      transform: translateY(20px) scale(0.97);
-      transition: opacity 260ms ease, transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(22px) scale(0.97);
+      transition: opacity 250ms ease, transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .rpg-dialog.visible {
+    .story-sheet.visible {
       opacity: 1;
       transform: translateY(0) scale(1);
     }
 
-    .rpg-head {
+    .sheet-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
-    .rpg-month-title {
+    .sheet-title {
       margin: 0;
       font-family: var(--font-serif);
-      font-size: 1.04rem;
+      font-size: 17px;
       font-weight: 700;
       color: var(--ink);
+      line-height: 1.3;
     }
 
-    .rpg-badge {
-      font-size: 0.7rem;
+    .sheet-badge {
+      font-size: 12px;
       font-weight: 700;
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: 999px;
       white-space: nowrap;
     }
-    .rpg-badge.work { background: #fae4de; color: var(--coral-dark); }
-    .rpg-badge.sleep { background: #dfe9f5; color: #2f4b6e; }
+    .sheet-badge.work { background: var(--coral-soft); color: var(--coral-dark); }
+    .sheet-badge.sleep { background: var(--sleep-soft); color: #2b476b; }
 
-    /* Two-person mini dialogue strip inside RPG card */
-    .rpg-chat {
+    /* Multi-event card viewport */
+    .event-card-box {
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: var(--paper);
+      border: 1.5px solid rgba(29, 38, 34, 0.14);
+      margin-bottom: 10px;
+      touch-action: pan-y;
+    }
+
+    .ev-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .ev-date {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--cream);
+      color: var(--pine-dark);
+      border: 1px solid rgba(34, 96, 76, 0.22);
+    }
+
+    .ev-pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .pager-arrow {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(29, 38, 34, 0.25);
+      background: var(--cream);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .pager-arrow:disabled { opacity: 0.32; cursor: not-allowed; }
+
+    .ev-heading {
+      margin: 0 0 5px;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .ev-body {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: var(--ink-soft);
+    }
+
+    .ev-dialogue {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(29, 38, 34, 0.18);
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: var(--paper);
-      border: 1px dashed rgba(30, 39, 35, 0.2);
-      margin-bottom: 9px;
-      font-size: 0.78rem;
-      line-height: 1.45;
+      gap: 4px;
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--ink);
+    }
+    .ev-dialogue strong.qf { color: var(--pine); }
+    .ev-dialogue strong.pt { color: var(--coral); }
+    .ev-dialogue strong.sl { color: var(--sleep); }
+
+    .card-dots {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .c-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: none;
+      padding: 0;
+      background: rgba(29, 38, 34, 0.2);
+      transition: all 180ms ease;
+    }
+    .c-dot.active {
+      width: 18px;
+      border-radius: 999px;
+      background: var(--pine);
     }
 
-    .chat-line strong {
-      color: var(--pine);
-      margin-right: 4px;
-    }
-    .chat-line.partner strong {
-      color: var(--coral);
-    }
-    .chat-line.sleep strong {
-      color: var(--sleep);
-    }
-
-    .rpg-events {
-      margin: 0 0 11px;
-      padding-left: 16px;
-      font-size: 0.81rem;
-      line-height: 1.56;
-      color: var(--ink-soft);
-      max-height: 140px;
-      overflow-y: auto;
-    }
-    .rpg-events li + li { margin-top: 4px; }
-
-    .rpg-actions {
+    .sheet-actions {
       display: flex;
       gap: 8px;
     }
 
-    .rpg-prev {
-      height: 42px;
+    .btn-back {
+      height: 44px;
       padding: 0 14px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1.5px solid var(--border);
       background: var(--paper);
       color: var(--ink);
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
     }
-    .rpg-prev:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-back:disabled { opacity: 0.38; cursor: not-allowed; }
 
-    .rpg-next {
+    .btn-go {
       flex: 1;
-      height: 42px;
-      border-radius: 10px;
+      height: 44px;
+      border-radius: 11px;
       border: 2px solid var(--border);
       background: var(--pine);
-      color: #fcf8ef;
-      font-size: 0.9rem;
-      font-weight: 700;
+      color: #fcf9f2;
+      font-size: 15px;
+      font-weight: 800;
       box-shadow: 0 3px 0 var(--pine-dark);
-      cursor: pointer;
     }
-    .rpg-next:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--pine-dark); }
+    .btn-go:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--pine-dark); }
 
     /* =====================================================
-       TRANSITION CURTAIN (Fireworks -> Window Open)
+       TRANSITIONS (Fireworks -> Window Shutters)
        ===================================================== */
-    .firework-caption {
+    .fw-banner {
       position: absolute;
       left: 20px;
       right: 20px;
-      top: 22%;
-      z-index: 24;
+      top: 20%;
+      z-index: 26;
       text-align: center;
-      color: #fcf8ef;
+      color: #fcf9f2;
       pointer-events: none;
       opacity: 0;
       transform: translateY(10px);
       transition: opacity 420ms ease, transform 420ms ease;
     }
-    .firework-caption.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .fw-big {
+    .fw-banner.show { opacity: 1; transform: translateY(0); }
+    .fw-title {
       font-family: var(--font-serif);
-      font-size: 1.75rem;
+      font-size: 30px;
       font-weight: 700;
-      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.5);
     }
-    .fw-small {
-      margin-top: 8px;
-      font-size: 0.86rem;
-      color: rgba(252, 248, 239, 0.82);
+    .fw-sub {
+      margin-top: 10px;
+      font-size: 14px;
+      color: rgba(252, 249, 242, 0.9);
     }
 
-    /* Wooden Window Shutters that swing open into the bedroom */
-    .window-curtain {
+    .window-shutters {
       position: absolute;
       inset: 0;
-      z-index: 28;
+      z-index: 30;
       display: flex;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 280ms ease;
+      transition: opacity 260ms ease;
     }
-    .window-curtain.active {
-      opacity: 1;
-    }
-    .shutter {
+    .window-shutters.active { opacity: 1; }
+    .shutter-leaf {
       width: 50%;
       height: 100%;
-      background: repeating-linear-gradient(
-        180deg,
-        #6e4d34 0 28px,
-        #5b3e28 28px 32px
-      );
-      border: 6px solid #472f1e;
+      background: repeating-linear-gradient(180deg, #755338 0 30px, #60422b 30px 34px);
+      border: 7px solid #48301e;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.35);
       transition: transform 950ms cubic-bezier(0.22, 1, 0.36, 1);
-      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35);
     }
-    .window-curtain.open .shutter-left {
-      transform: translateX(-102%);
-    }
-    .window-curtain.open .shutter-right {
-      transform: translateX(102%);
-    }
+    .window-shutters.open .leaf-l { transform: translateX(-102%); }
+    .window-shutters.open .leaf-r { transform: translateX(102%); }
 
     /* =====================================================
-       FINALE BEDROOM: GIANT ARCADE / MALL SLAM BUTTON
+       FINALE BEDROOM: GIANT MALL SLAM BUTTON (Ultra Crisp)
        ===================================================== */
-    .bedroom-ui {
+    .bedroom-layer {
       position: absolute;
       inset: 0;
-      z-index: 22;
+      z-index: 24;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: calc(58px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+      padding: calc(60px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
       pointer-events: none;
       opacity: 0;
-      transition: opacity 420ms ease;
+      transition: opacity 400ms ease;
     }
-    .bedroom-ui.show {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .bedroom-layer.show { opacity: 1; pointer-events: auto; }
 
-    /* Top Counter Scoreboard */
-    .bedroom-board {
-      background: rgba(252, 248, 239, 0.92);
-      backdrop-filter: blur(8px);
+    .counter-card {
+      background: var(--cream);
       border: 2px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 14px;
-      box-shadow: 0 4px 0 rgba(30, 39, 35, 0.16);
+      border-radius: 16px;
+      padding: 12px 15px;
+      box-shadow: 0 5px 0 rgba(29, 38, 34, 0.16);
     }
 
-    .board-stats {
+    .counter-row {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      font-size: 0.78rem;
+      gap: 8px;
+      font-size: 13.5px;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
-    .board-stats strong {
+    .counter-row strong {
       font-family: var(--font-mono);
-      font-size: 1rem;
+      font-size: 18px;
     }
 
-    .ratio-track {
-      height: 10px;
+    .bar-track {
+      height: 11px;
       border-radius: 999px;
       overflow: hidden;
       display: flex;
-      background: #dfd7c7;
-      border: 1px solid rgba(30, 39, 35, 0.18);
+      background: #e2dacb;
+      border: 1px solid rgba(29, 38, 34, 0.18);
     }
-    .ratio-wake { background: var(--coral); transition: width 260ms ease; }
-    .ratio-tuck { background: var(--sleep); transition: width 260ms ease; }
+    .bar-wake { background: var(--coral); transition: width 260ms ease; }
+    .bar-tuck { background: var(--sleep); transition: width 260ms ease; }
 
-    .bedroom-speech {
-      margin-top: 8px;
-      padding: 7px 10px;
-      border-radius: 8px;
+    .bed-quote {
+      margin-top: 9px;
+      padding: 8px 11px;
+      border-radius: 10px;
       background: var(--paper);
-      font-size: 0.8rem;
-      line-height: 1.45;
+      font-size: 13.5px;
+      line-height: 1.5;
       color: var(--ink);
       text-align: center;
       font-weight: 600;
     }
 
-    /* Bottom Giant Mall Slam Alarm Button */
-    .slam-zone {
+    .slam-dock {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
     }
 
-    .giant-slam-wrap {
-      position: relative;
-      padding: 10px 12px 14px;
+    .slam-housing {
+      padding: 10px 14px 15px;
       border-radius: 999px;
-      background: #d8cfc0;
+      background: #ded6c6;
       border: 2px solid var(--border);
-      box-shadow: 0 6px 0 rgba(30, 39, 35, 0.25);
+      box-shadow: 0 6px 0 rgba(29, 38, 34, 0.24);
     }
 
-    .giant-slam-btn {
-      position: relative;
-      width: 224px;
-      height: 82px;
+    .slam-btn {
+      width: 248px;
+      height: 84px;
       border-radius: 999px;
-      border: 3px solid #2b1815;
-      background: radial-gradient(circle at 50% 24%, #f2755f 0%, #cf4e3c 55%, #b33827 100%);
-      color: #fffaf2;
+      border: 3px solid #2b1613;
+      background: linear-gradient(180deg, #ee6c56 0%, #cf4c3a 58%, #b33524 100%);
+      color: #ffffff;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      box-shadow: 0 9px 0 #7a2115, 0 14px 24px rgba(122, 33, 21, 0.32);
-      cursor: pointer;
+      gap: 3px;
+      box-shadow: 0 9px 0 #7a2115, 0 14px 24px rgba(122, 33, 21, 0.34);
       transition: transform 70ms ease, box-shadow 70ms ease;
     }
-    .giant-slam-btn:active,
-    .giant-slam-btn.slammed {
+    .slam-btn:active,
+    .slam-btn.pressed {
       transform: translateY(7px);
       box-shadow: 0 2px 0 #7a2115, 0 4px 10px rgba(122, 33, 21, 0.24);
     }
-
-    .slam-main {
-      font-size: 1.08rem;
+    .slam-btn-main {
+      font-size: 18px;
       font-weight: 900;
-      letter-spacing: 0.04em;
-      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+      letter-spacing: 0.03em;
     }
-    .slam-sub {
-      font-size: 0.7rem;
-      opacity: 0.92;
+    .slam-btn-sub {
+      font-size: 12.5px;
       font-weight: 600;
+      opacity: 0.95;
     }
 
-    .bedroom-sub-actions {
+    .sub-btn-row {
       width: 100%;
       display: flex;
-      gap: 8px;
+      gap: 9px;
     }
 
-    .tuck-soft-btn {
+    .btn-tuck {
       flex: 1;
-      height: 42px;
+      height: 46px;
       border-radius: 12px;
       border: 2px solid var(--border);
-      background: rgba(227, 235, 245, 0.95);
-      color: #233c5c;
-      font-size: 0.84rem;
-      font-weight: 700;
-      box-shadow: 0 3px 0 rgba(30, 39, 35, 0.18);
-      cursor: pointer;
+      background: var(--sleep-soft);
+      color: #213a59;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 3px 0 rgba(29, 38, 34, 0.16);
     }
-    .tuck-soft-btn:active { transform: translateY(2px); }
+    .btn-tuck:active { transform: translateY(2px); }
 
-    .replay-soft-btn {
-      height: 42px;
-      padding: 0 14px;
+    .btn-replay {
+      height: 46px;
+      padding: 0 16px;
       border-radius: 12px;
       border: 2px solid var(--border);
-      background: rgba(252, 248, 239, 0.92);
+      background: var(--cream);
       color: var(--ink);
-      font-size: 0.8rem;
+      font-size: 14px;
       font-weight: 700;
-      box-shadow: 0 3px 0 rgba(30, 39, 35, 0.18);
-      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(29, 38, 34, 0.16);
     }
 
-    .api-hint {
-      font-size: 0.68rem;
-      color: rgba(252, 248, 239, 0.85);
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    .sync-status {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(252, 249, 242, 0.88);
+      color: var(--ink-soft);
+      border: 1px solid rgba(29, 38, 34, 0.16);
     }
 
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="game-frame" id="gameFrame">
-    <!-- Fullscreen Progressive Map & Bedroom Pixel World -->
+  <div class="stage-frame" id="stageFrame">
+    <!-- Retina HD-2D World Canvas -->
     <canvas id="worldCanvas"></canvas>
 
-    <!-- Minimal Floating HUD -->
-    <div class="floating-hud">
-      <div class="hud-pill" id="hudMonthPill">
+    <!-- Crisp Floating HUD -->
+    <header class="top-hud">
+      <div class="hud-chip">
         <span id="hudMonthText">2026 漫游</span>
-        <span class="hud-progress-dots" id="progressDots"></span>
+        <span class="hud-dots" id="hudDots"></span>
       </div>
-      <div class="hud-right">
-        <button type="button" class="hud-btn" id="soundBtn">音效 开</button>
-        <button type="button" class="hud-btn" id="skipFinaleBtn">直达闹钟</button>
+      <div class="hud-btns">
+        <button type="button" class="hud-action" id="soundBtn">音效 开</button>
+        <button type="button" class="hud-action" id="skipBtn">直达闹钟</button>
       </div>
-    </div>
+    </header>
 
-    <!-- Opening Curtain Overlay -->
-    <div class="title-overlay" id="titleOverlay">
-      <span class="title-tag">2026 ANNUAL HOPSCOTCH H5</span>
-      <h1 class="title-h1">吴青峰 · 2026<br />休眠跳格子漫游记</h1>
-      <p class="title-desc">
-        沿着 1 月到 12 月的四季地图一路向前跳：拆开礼物盒与好友击掌，在休眠月钻进被窝睡觉，最后放场假烟花、推开清晨的窗，拍响大闹钟叫他起床！
+    <!-- Opening Cover -->
+    <div class="cover-screen" id="coverScreen">
+      <span class="cover-pill">2026 HD-2D HOPSCOTCH</span>
+      <h1 class="cover-h1">吴青峰 · 2026<br />休眠跳格子漫游记</h1>
+      <p class="cover-desc">
+        沿着春夏秋冬立体蛇形小路一路跳格子：踩开机关地砖与好友击掌，翻看每个月的多个高光瞬间，在休眠月钻进被窝睡觉，最后推开清晨的窗，全网一起拍响大闹钟！
       </p>
-      <button type="button" class="start-btn" id="startBtn">踏上 1 月出发 →</button>
+      <button type="button" class="cover-start-btn" id="startBtn">踏上 1 月出发 →</button>
     </div>
 
-    <!-- Fireworks Text Overlay (After Dec) -->
-    <div class="firework-caption" id="fireworkCaption">
-      <div class="fw-big">2026，再见啦！</div>
-      <div class="fw-small">先放一场低成本像素假烟花，然后准备推开清晨的窗…</div>
+    <!-- Fireworks Banner -->
+    <div class="fw-banner" id="fwBanner">
+      <div class="fw-title">2026，再见啦！</div>
+      <div class="fw-sub">放一场低成本像素假烟花，准备推开清晨的窗…</div>
     </div>
 
     <!-- Wooden Window Shutters Transition -->
-    <div class="window-curtain" id="windowCurtain" aria-hidden="true">
-      <div class="shutter shutter-left"></div>
-      <div class="shutter shutter-right"></div>
+    <div class="window-shutters" id="windowShutters" aria-hidden="true">
+      <div class="shutter-leaf leaf-l"></div>
+      <div class="shutter-leaf leaf-r"></div>
     </div>
 
-    <!-- Bottom Interactive Dock (Gift Prompt OR RPG Dialog) -->
-    <div class="bottom-dock" id="bottomDock">
-      <button type="button" class="tap-gift-btn hidden" id="tapGiftBtn">
-        <span>拆开 1 月礼物盒！</span>
-      </button>
+    <!-- Bottom Interactive Dock -->
+    <div class="bottom-dock">
+      <button type="button" class="flip-prompt-btn hidden" id="flipPromptBtn">踩开 1 月机关格！</button>
 
-      <div class="rpg-dialog hidden" id="rpgDialog" role="dialog" aria-live="polite">
-        <div class="rpg-head">
-          <h2 class="rpg-month-title" id="rpgTitle">1 月</h2>
-          <span class="rpg-badge work" id="rpgBadge">拆盒击掌</span>
+      <section class="story-sheet hidden" id="storySheet" aria-live="polite">
+        <div class="sheet-head">
+          <h2 class="sheet-title" id="sheetTitle">1 月</h2>
+          <span class="sheet-badge work" id="sheetBadge">营业月</span>
         </div>
-        <div class="rpg-chat" id="rpgChat"></div>
-        <ul class="rpg-events" id="rpgEvents"></ul>
-        <div class="rpg-actions">
-          <button type="button" class="rpg-prev" id="rpgPrevBtn">上一月</button>
-          <button type="button" class="rpg-next" id="rpgNextBtn">跳去 2 月 →</button>
+
+        <!-- Multi-Event Swipeable Card -->
+        <div class="event-card-box" id="eventCardBox">
+          <div class="ev-meta-row">
+            <span class="ev-date" id="evDate">01.17</span>
+            <div class="ev-pager" id="evPager">
+              <button type="button" class="pager-arrow" id="cardPrevBtn" aria-label="上一件事件">‹</button>
+              <span id="evCounter">1 / 3</span>
+              <button type="button" class="pager-arrow" id="cardNextBtn" aria-label="下一件事件">›</button>
+            </div>
+          </div>
+          <h3 class="ev-heading" id="evHeading">标题</h3>
+          <p class="ev-body" id="evBody">内容</p>
+          <div class="ev-dialogue hidden" id="evDialogue"></div>
+          <div class="card-dots" id="cardDots"></div>
         </div>
-      </div>
+
+        <div class="sheet-actions">
+          <button type="button" class="btn-back" id="prevMonthBtn">上一月</button>
+          <button type="button" class="btn-go" id="nextMonthBtn">跳去 2 月 →</button>
+        </div>
+      </section>
     </div>
 
-    <!-- Finale Bedroom UI (Giant Mall Slam Alarm Button) -->
-    <div class="bedroom-ui hidden" id="bedroomUI">
-      <div class="bedroom-board">
-        <div class="board-stats">
-          <span style="color:#b33827">拍响闹钟叫起床 <strong id="wakeNum">1026</strong> 次</span>
+    <!-- Finale Bedroom Layer -->
+    <div class="bedroom-layer hidden" id="bedroomLayer">
+      <div class="counter-card">
+        <div class="counter-row">
+          <span style="color:#b33524">拍响闹钟 <strong id="wakeNum">1026</strong> 次</span>
           <span style="color:#365072">悄悄盖被子 <strong id="tuckNum">830</strong> 次</span>
         </div>
-        <div class="ratio-track">
-          <div class="ratio-wake" id="ratioWake" style="width:55%"></div>
-          <div class="ratio-tuck" id="ratioTuck" style="width:45%"></div>
+        <div class="bar-track">
+          <div class="bar-wake" id="barWake" style="width:55%"></div>
+          <div class="bar-tuck" id="barTuck" style="width:45%"></div>
         </div>
-        <div class="bedroom-speech" id="bedroomSpeech">
+        <div class="bed-quote" id="bedQuote">
           “唔…天亮了吗？翻个身，仍在睡、吵不醒、当梦游…”
         </div>
       </div>
 
-      <div class="slam-zone">
-        <div class="giant-slam-wrap">
-          <button type="button" class="giant-slam-btn" id="slamWakeBtn">
-            <span class="slam-main">啪！拍一下叫他起床</span>
-            <span class="slam-sub">快起床唱歌开巡演啦！</span>
+      <div class="slam-dock">
+        <div class="slam-housing">
+          <button type="button" class="slam-btn" id="slamBtn">
+            <span class="slam-btn-main">啪！拍一下叫他起床</span>
+            <span class="slam-btn-sub">快起床唱歌开巡演啦！</span>
           </button>
         </div>
-
-        <div class="bedroom-sub-actions">
-          <button type="button" class="tuck-soft-btn" id="softTuckBtn">悄悄帮他盖好被子</button>
-          <button type="button" class="replay-soft-btn" id="replayAllBtn">重走 2026</button>
+        <div class="sub-btn-row">
+          <button type="button" class="btn-tuck" id="tuckBtn">悄悄帮他盖好被子</button>
+          <button type="button" class="btn-replay" id="replayBtn">重走 2026</button>
         </div>
-        <div class="api-hint" id="apiHint">你已互动 0 次 · 已预留全网计数与自绘素材替换接口</div>
+        <div class="sync-status" id="syncStatus">你已互动 0 次 · 正在连接全网计数</div>
       </div>
     </div>
   </div>
@@ -673,147 +732,265 @@
   <script>
     /**
      * ============================================================================
-     * 可扩展配置区（GAME_CONFIG）—— 后续更新事件、替换自绘像素小人 PNG、接入全网统计，
-     * 只需修改这里即可！
+     * 可扩展配置区（GAME_CONFIG）
+     * 1. counterApi：填入 Cloudflare Workers 全网同步计数接口地址即可全网实时共享
+     * 2. customSprites：填入自绘透明底 PNG 路径即可一键替换默认 HD-2D 角色
+     * 3. months[].cards：每个月支持任意多张独立事件卡，左右滑动/点击翻页
      * ============================================================================
      */
     const GAME_CONFIG = {
       counterApi: {
-        enabled: false,
-        endpoint: "", // 填入你的全网计数 API（如 Cloudflare Workers KV）即刻切换全网共享
-        initialWake: 1026,
-        initialTuck: 830
+        enabled: true,
+        endpoint: "https://wqf-2026-counter.1009969207.workers.dev/",
+        fallbackWake: 1026,
+        fallbackTuck: 830
       },
       customSprites: {
-        qingfengIdle: "",   // 可填透明底 PNG 路径替换默认像素小人
-        qingfengSleep: "",
-        partners: {}        // 例如 { judee: "./assets/judee.png" }
+        qingfeng: "",
+        partners: {}
       },
       months: [
         {
-          month: 1, season: "spring", mode: "work", short: "裘德·团综",
-          giftColor: "#cf4e3c", ribbonColor: "#f7d574",
+          month: 1, season: "spring", mode: "work",
+          tileColor: "#d96b57", tileSide: "#a84432",
           title: "1 月 · 追星裘德与团综启航",
-          partner: { id: "judee", name: "裘德", hair: "#2b2a34", shirt: "#526892", accent: "#e8c468" },
-          dialog: { qf: "〈变色龙〉的衣服我早就偷备好啦！", partner: "终于在广州站一起首唱了！" },
-          events: [
-            "01.17 担任裘德广州站演唱会嘉宾，首唱〈变色龙〉并合唱〈……小小牧羊人〉。",
-            "01.24 苏打绿出席富邦金控尾牙，加码点歌见证小威〈勇敢的山头〉首唱。",
-            "01.28 苏打绿六人合体出席首部实境团综《6人行不行》发布会。"
+          partner: { id: "judee", name: "裘德", hair: "#2b2a36", coat: "#4d6794", scarf: "#ecc568" },
+          cards: [
+            {
+              date: "01.17",
+              heading: "担任裘德广州站嘉宾，首唱〈变色龙〉",
+              body: "惊喜现身裘德「离开银色荒原PLUS」广州站，首次现场合唱合作曲〈变色龙〉，并与裘德合唱〈……小小牧羊人〉。",
+              dialogue: { qf: "〈变色龙〉的衣服我早就偷备好啦！", partnerName: "裘德", partner: "终于在广州站一起首唱了！" }
+            },
+            {
+              date: "01.24",
+              heading: "苏打绿出席富邦金控尾牙演出",
+              body: "六人合体登台热唱至尾声，加码点歌环节还惊喜迎来小威〈勇敢的山头〉首唱，提前向歌迷拜早年。"
+            },
+            {
+              date: "01.28",
+              heading: "首部实境团综《6人行不行》发布会",
+              body: "苏打绿六人久违合体出席媒体发布会，化身远传主题门市一日店长现场发马年红包；同月还发限动笑称帮柯泯薰搭造型“开发新业务”。"
+            }
           ]
         },
         {
-          month: 2, season: "spring", mode: "work", short: "香港·团综",
-          giftColor: "#b85c75", ribbonColor: "#fae29c",
+          month: 2, season: "spring", mode: "work",
+          tileColor: "#c26880", tileSide: "#914157",
           title: "2 月 · 香港二十年之约与团综开播",
-          partner: { id: "ivana", name: "王菀之", hair: "#3d2723", shirt: "#b85c75", accent: "#f6dd9c" },
-          dialog: { qf: "二十年友情一刻，还有留给大同的位置。", partner: "下次合体开唱，别再等 16 年啦！" },
-          events: [
-            "02.24 《6人行不行》快闪店开幕开箱；02.27 团综正式开播。",
-            "02.28 「王菀之 × 苏打绿 LIVE IN HONG KONG」慈善演唱会，时隔 16 年同台并深情纪念方大同。"
+          partner: { id: "ivana", name: "王菀之", hair: "#3d2723", coat: "#bd637b", scarf: "#f7df9d" },
+          cards: [
+            {
+              date: "02.28",
+              heading: "「王菀之 × 苏打绿」香港慈善演唱会",
+              body: "时隔十六年与二十年知音再度同台，舞台以一栋栋房子为意象，并特别留出一个位置，忍泪献唱〈好不容易〉〈Nothing To Say〉深情纪念方大同。",
+              dialogue: { qf: "二十年友情一刻，还有留给大同的位置。", partnerName: "王菀之", partner: "下次合体开唱，别再等 16 年啦！" }
+            },
+            {
+              date: "02.24–27",
+              heading: "《6人行不行》快闪店开幕与团综首播",
+              body: "团员亲自开箱期间限定快闪店，官方周边霸占博客来全馆冠军；2 月 27 日团综在 friDay 影音正式开播。"
+            }
           ]
         },
         {
-          month: 3, season: "spring", mode: "work", short: "春雨里",
-          giftColor: "#2a6a55", ribbonColor: "#f2c15a",
+          month: 3, season: "spring", mode: "work",
+          tileColor: "#2d755d", tileSide: "#1b4d3c",
           title: "3 月 · 连任两晚嘉宾与〈春雨里〉",
-          partner: { id: "chris", name: "李宇春", hair: "#242529", shirt: "#2c343d", accent: "#e09128" },
-          dialog: { qf: "春雨里，风轻舞，青春组合再续杯！", partner: "破例光临两晚，这才是真爱！" },
-          events: [
-            "03.07 & 03.13 团综 EP4/EP5 青峰个人特辑上线（台北算命一路算到首尔找萨满）。",
-            "03.14–03.15 破例连任两晚李宇春上海站嘉宾并全球首唱新歌〈春雨里〉。",
-            "03.16–03.20 〈春雨里〉单曲及录音室/LIVE 双版 MV 上线；苏打绿入选 KKBOX 百大风云歌手。"
+          partner: { id: "chris", name: "李宇春", hair: "#222429", coat: "#2c343e", scarf: "#e59b32" },
+          cards: [
+            {
+              date: "03.14–15",
+              heading: "破例连任两晚李宇春上海站嘉宾",
+              body: "Day 1 合唱〈作为怪物〉〈恶鸟〉〈太空〉并独唱〈蜂鸟〉；Day 2 合唱〈太空〉并全球首唱全新合作单曲〈春雨里〉，台上含泪对望。",
+              dialogue: { qf: "春雨里，风轻舞，青春组合再续杯！", partnerName: "李宇春", partner: "破例光临两晚，这才是真爱！" }
+            },
+            {
+              date: "03.16–20",
+              heading: "发行〈春雨里〉单曲及双版 MV",
+              body: "吴青峰包揽词曲，歌名倒念呼应“李宇春”，副歌“风轻舞”呼应吴青峰，陆续释出录音室 MV、LIVE 版 MV 与幕后 Q&A。"
+            },
+            {
+              date: "03.07–26",
+              heading: "团综算命特辑上线 & KKBOX 百大风云歌手",
+              body: "团综 EP4/EP5 青峰个人特辑从台北塔罗/鸟卦一路算到首尔找萨满；3/26 苏打绿入选第 21 届 KKBOX 年度百大风云歌手。"
+            }
           ]
         },
         {
-          month: 4, season: "spring", mode: "sleep", short: "休眠吃冰",
+          month: 4, season: "spring", mode: "sleep",
+          tileColor: "#6384ab", tileSide: "#415d7e",
           title: "4 月 · 休眠开启，破戒吃冰",
-          sleepLine: "Zzz… 想不起来到底四年还是五年没吃过冰了…",
-          events: [
-            "本月无大型公开演出，正式切入青 Home 休眠模式。",
-            "04.13 发限动破戒吃冰；04.25 团综登陆 TVBS 电视播出并释出专访。"
+          cards: [
+            {
+              date: "04.13",
+              heading: "休眠月小确幸：四五年来首度破戒吃冰",
+              body: "本月无大型公开演出，正式切入青 Home 休眠节奏，发限动晒冰品惊呼记不清自己有四年还是五年没吃喝冰的东西。",
+              sleepLine: "Zzz… 想不起来到底四年还是五年没吃冰了…"
+            },
+            {
+              date: "04.25",
+              heading: "团综《6人行不行》登陆 TVBS 电视播出",
+              body: "苏打绿接受《T爆娱乐》《T TALK》专访开箱快闪店幕后；其余时间在限动深夜听歌抄歌词、看乒乓球视频直呼“好厉害”。"
+            }
           ]
         },
         {
-          month: 5, season: "summer", mode: "work", short: "芭莎·金曲",
-          giftColor: "#7c5482", ribbonColor: "#f5d784",
+          month: 5, season: "summer", mode: "work",
+          tileColor: "#855b8d", tileSide: "#5c3b63",
           title: "5 月 · 放慢脚步封面与奖项丰收",
-          partner: { id: "qiyu", name: "齐豫", hair: "#473531", shirt: "#7c5482", accent: "#f0cc7a" },
-          dialog: { qf: "再邀去歌手？不会！但你写词我就写曲！", partner: "一言为定，你写曲我就写词喔～" },
-          events: [
-            "05.13 凭〈一念之间—在水中〉入围第 37 届金曲奖「最佳单曲制作人奖」。",
-            "05.20 登《时尚芭莎艺术》6 月封面「当青峰放慢脚步」，朗诵夏宇诗作；同日获选政大杰出校友。",
-            "05.22 《歌手2026》首期与齐豫电话连线；05.23 荣获 2026 hito 作词人奖。"
+          partner: { id: "qiyu", name: "齐豫", hair: "#473531", coat: "#7c5482", scarf: "#f0cc7a" },
+          cards: [
+            {
+              date: "05.20",
+              heading: "《时尚芭莎艺术》6 月封面「当青峰放慢脚步」",
+              body: "赴杭州青山村拍摄艺术大片并朗诵夏宇诗作《窃窃私语》，连发 6 篇深度 IG 随笔，自称“回音收集员”，像化缘般收下世界赠予的声音。"
+            },
+            {
+              date: "05.13 & 23",
+              heading: "金曲奖入围 + hito 作词人 + 政大杰出校友",
+              body: "凭〈一念之间—在水中〉入围第 37 届金曲奖最佳单曲制作人；获选政大 2026 杰出校友（馨仪代领）；凭洪佩瑜〈包括但不限于〉获 2026 hito 作词人奖。"
+            },
+            {
+              date: "05.22",
+              heading: "《歌手2026》首期与齐豫电话连线",
+              body: "节目现场接到齐豫电话，被问再邀会不会来时耿直秒答“不会”，并暖心约定互相写词写曲。",
+              dialogue: { qf: "再邀去歌手？不会！但你写词我就写曲！", partnerName: "齐豫", partner: "一言为定，你写曲我就写词喔～" }
+            }
           ]
         },
         {
-          month: 6, season: "summer", mode: "sleep", short: "蓝光休眠",
+          month: 6, season: "summer", mode: "sleep",
+          tileColor: "#5b7ea6", tileSide: "#3d5a7a",
           title: "6 月 · 静静休眠，蓝光留念",
-          sleepLine: "Zzz… 哈哈哈哈哈哈（在梦里突然笑醒又睡着）",
-          events: [
-            "06.03 苏打绿《二十年一刻》LIVE BD 与《二十站一刻》NFC 限定礼包开售。",
-            "06.14 转发盛赞王菀之粤语版〈我好想你·一 一〉，其余时间彻底安静休眠。"
+          cards: [
+            {
+              date: "06.03",
+              heading: "《二十年一刻》LIVE BD 与限定礼包发售",
+              body: "完整收录四季舞台全景的蓝光与内含 NFC 感应卡片的《二十站一刻》限定礼包正式开售；6/14 转发盛赞王菀之粤语版〈我好想你·一 一〉。",
+              sleepLine: "Zzz… 哈哈哈哈哈哈（在梦里突然笑醒又继续睡）"
+            }
           ]
         },
         {
-          month: 7, season: "summer", mode: "sleep", short: "读书椿象",
+          month: 7, season: "summer", mode: "sleep",
+          tileColor: "#5278a1", tileSide: "#375575",
           title: "7 月 · 盛夏阅读、椿象与诗",
-          sleepLine: "Zzz… 读完书和膝上的椿象一起发呆…",
-          events: [
-            "07.24 盛夏上午读书落泪、晒爬上膝盖的椿象；打卡夏宇读诗音乐会《你是我最完整的废墟》。",
-            "07.25 祝贺好友唐绮阳成立个人香水品牌 LiáoLiáo。"
+          cards: [
+            {
+              date: "07.24",
+              heading: "炎热起风的上午：读完书对着椿象发呆落泪",
+              body: "彻底远离喧嚣的一个月：读完一本书后对着爬上膝盖的椿象发呆，回过神早已满脸泪水；当晚打卡夏宇读诗音乐会《你是我最完整的废墟》大赞“不可方物”。",
+              sleepLine: "Zzz… 热爱那即将离你而去之一切…"
+            },
+            {
+              date: "07.25",
+              heading: "祝贺好友唐绮阳成立香水品牌 LiáoLiáo",
+              body: "晒出好友赠送的香水并开心表示要把其他气味全补齐。"
+            }
           ]
         },
         {
-          month: 8, season: "autumn", mode: "work", short: "晴天娃娃",
-          giftColor: "#d98829", ribbonColor: "#fff1c2",
+          month: 8, season: "autumn", mode: "work",
+          tileColor: "#de902a", tileSide: "#a36312",
           title: "8 月 · 休眠宣言与〈晴天娃娃〉闹铃",
-          partner: { id: "yoyang", name: "杨祐宁", hair: "#222424", shirt: "#c97a32", accent: "#fae6b4" },
-          dialog: { qf: "宅家第 100 天被迫出门拍 MV 啦！", partner: "王牌制作人来指导你唱歌，颗粒感不错！" },
-          events: [
-            "08.25 发“七无”休眠宣言：没有专辑、活动、音乐节、节目、嘉宾、跨年与下个计划。",
-            "08.28 被 HBO 影集《接招吧！制作人》主题曲〈晴天娃娃〉闹铃叫醒，单曲与 MV 同步上线并开启台北街头卡带寻宝。"
+          partner: { id: "yoyang", name: "杨祐宁", hair: "#222424", coat: "#c97a32", scarf: "#fae6b4" },
+          cards: [
+            {
+              date: "08.28",
+              heading: "HBO 影集主题曲〈晴天娃娃〉与 MV 上线",
+              body: "为《接招吧！制作人》词曲演唱主题曲，同步在台北街头发起复古卡带寻宝，并公开原名〈晴男〉的早期 Demo 与宅家第 100 天被迫出门拍 MV 的搞笑幕后。",
+              dialogue: { qf: "宅家第 100 天被迫出门拍 MV 啦！", partnerName: "杨祐宁", partner: "王牌制作人指导你唱歌，颗粒感不错！" }
+            },
+            {
+              date: "08.25",
+              heading: "发布“七无”休眠宣言与火鹤双生火焰",
+              body: "发限动写下“没有专辑、活动、音乐节、节目、嘉宾、跨年、下个计划”，顺便预告有首“睡得比我久的歌”响了闹铃；还晒出家里火鹤长出双生火焰与爱猫泡泡旧照。"
+            }
           ]
         },
         {
-          month: 9, season: "autumn", mode: "work", short: "三连词曲",
-          giftColor: "#3e785b", ribbonColor: "#f2ce6d",
+          month: 9, season: "autumn", mode: "work",
+          tileColor: "#3b7d5e", tileSide: "#25543e",
           title: "9 月 · “写歌是休眠”词曲大丰收",
-          partner: { id: "hebe", name: "田馥甄", hair: "#3d2d27", shirt: "#4e7a62", accent: "#f0c665" },
-          dialog: { qf: "3 月 30 日落笔，田走在木上结成〈果〉！", partner: "这首非你不可，谢谢你接住我的心情！" },
-          events: [
-            "09.11 为徐暐翔新歌〈这号人〉作词；09.24 为田馥甄新专辑〈果〉作词。",
-            "09.25 为黄子弘凡中秋单曲〈忘飞的鸽〉包揽词曲，笑称“写歌是休眠不是工作”。"
+          partner: { id: "hebe", name: "田馥甄", hair: "#3d2d27", coat: "#4e7a62", scarf: "#f0c665" },
+          cards: [
+            {
+              date: "09.24",
+              heading: "为田馥甄新专辑新歌〈果〉作词",
+              body: "读完好友近两千字自剖心境与《易经》“剥卦”书摘后落泪，巧合在 3 月 30 日落笔，把“田”走在“木”上写进歌里。",
+              dialogue: { qf: "3 月 30 日落笔，田走在木上结成〈果〉！", partnerName: "田馥甄", partner: "这首非你不可，谢谢你接住我的心情！" }
+            },
+            {
+              date: "09.11",
+              heading: "为徐暐翔新歌〈这号人〉作词",
+              body: "收到长达四千字的真实感情故事与前传，化身角色写出本格派虐心情歌，还和作词人石子像家长一样担心他过得好不好。"
+            },
+            {
+              date: "09.25",
+              heading: "为黄子弘凡中秋单曲〈忘飞的鸽〉包揽词曲",
+              body: "在“月光平等照着每一个人”的意象中完成词曲，温柔感慨“不知道原来是句多么美丽的话”，笑称“写歌对我来说是休眠不是工作”。"
+            }
           ]
         },
         {
-          month: 10, season: "autumn", mode: "sleep", short: "季候风",
+          month: 10, season: "autumn", mode: "sleep",
+          tileColor: "#6380a3", tileSide: "#425a78",
           title: "10 月 · 清唱〈季候风〉与桃花源",
-          sleepLine: "Zzz… 桃花源还没去呢，499 年后见～",
-          events: [
-            "10.04 看林俊杰演出大赞 BRAVO；10.27 限动清唱王菲〈季候风〉引热议。",
-            "海边魔性唱“海鸥歌”，和馨仪互怼体重，开玩笑去桃花源 499 年后再见。"
+          cards: [
+            {
+              date: "10.27–28",
+              heading: "清唱王菲〈季候风〉& 海边魔性“海鸥歌”",
+              body: "限动清唱王菲〈季候风〉引发热议；隔天在海边开启魔性台湾腔即兴哼唱“海鸥站在南南海桑”，并与馨仪隔空互怼体重。",
+              sleepLine: "Zzz… 桃花源还没去呢，499 年后见～"
+            },
+            {
+              date: "10.04 & 29",
+              heading: "看林俊杰演出 & 怀旧清相册",
+              body: "看林俊杰演出大赞 BRAVO 并吐槽江老师喊声震耳；祝贺好友屠衡新婚，晒前年十月旧照与两年前寄出的明信片。"
+            }
           ]
         },
         {
-          month: 11, season: "winter", mode: "sleep", short: "假面好友",
+          month: 11, season: "winter", mode: "sleep",
+          tileColor: "#597599", tileSide: "#3b5270",
           title: "11 月 · 假面好友三部曲与社死现场",
-          sleepLine: "Zzz… 居然把拍过的 MV 喊成〈外星人〉！这朋友还能要吗？",
-          events: [
-            "11.07 当陈君豪“代班爸爸”在计程车上社死；11.22 旅途租车租到“57four”车牌。",
-            "11.24–11.27 看安溥《潮水箴言》后爆笑发布“假面好友三部曲”控诉张钧甯（吃毒菇、不认识〈我好想你〉、喊成〈外星人〉）。"
+          cards: [
+            {
+              date: "11.24–27",
+              heading: "看安溥《潮水箴言》& 爆笑控诉“假面好友”",
+              body: "写诗意长文致敬安溥后，连发限动并永久发贴留存“我的假面好友三部曲”：控诉张钧甯一上飞机吃毒菇、不认识〈我好想你〉、还把拍过的 MV 喊成〈外星人〉！",
+              sleepLine: "Zzz… 居然喊成〈外星人〉！这朋友还能要吗？"
+            },
+            {
+              date: "11.07 & 22",
+              heading: "当陈君豪“代班爸爸”社死 & 租到车牌 57four",
+              body: "帮陈君豪代班爸爸在计程车上尴尬到狂盯没人找的手机装忙；旅途租车竟租到“57four”车牌，拍下兔姨搞笑参拜九连拍。"
+            }
           ]
         },
         {
-          month: 12, season: "winter", mode: "work", short: "代言·播客",
-          giftColor: "#bf5943", ribbonColor: "#fae0a0",
+          month: 12, season: "winter", mode: "work",
+          tileColor: "#c45b45", tileSide: "#8f3927",
           title: "12 月 · 如沐青风与岁末老友对谈",
-          partner: { id: "ning", name: "张钧甯", hair: "#2b201d", shirt: "#bf5943", accent: "#f5d79b" },
-          dialog: { qf: "假面好友第一名，播客里好好算账！", partner: "哈哈哈哈我下次一定记住歌名啦！" },
-          events: [
-            "12.03–12.05 官宣成为「舒肤佳轻盈代言人」，全国十二城大屏及 9060 块梯屏点亮。",
-            "12.10 爆料陈粒入选“假面好友第二位”；12.15 与安溥做客张钧甯播客《话题之外》。",
-            "12.21 观看田馥甄巡演尾场后写下岁末长文，为 2026 画上温暖句点。"
+          partner: { id: "ning", name: "张钧甯", hair: "#2b201d", coat: "#bf5943", scarf: "#f5d79b" },
+          cards: [
+            {
+              date: "12.03–05",
+              heading: "官宣「舒肤佳轻盈代言人」点亮十二城",
+              body: "全国六城大屏及六城 9060 块梯屏同步点亮，发售【如沐青风】限定礼盒套装。"
+            },
+            {
+              date: "12.15",
+              heading: "与安溥做客张钧甯播客《话题之外》",
+              body: "三位老友畅聊相识故事、成长变化与小废话；12/10 还顺手宣布陈粒入选“假面好友第二位”（不知道〈下雨的夜晚〉早发了）。",
+              dialogue: { qf: "假面好友第一名，播客里好好算账！", partnerName: "张钧甯", partner: "哈哈哈哈我下次一定记住歌名啦！" }
+            },
+            {
+              date: "12.21",
+              heading: "观看田馥甄巡演尾场写下岁末长文",
+              body: "感念今年随心意漂流却走过许多意外景点，在尾场听到自己作词的歌陪好友走完旅程，“只要领队还要出发，就是我们要去的地方”。"
+            }
           ]
         }
       ],
@@ -833,11 +1010,11 @@
     };
 
     // =========================================================================
-    // LIGHTWEIGHT 8-BIT WEB AUDIO SYNTH
+    // LIGHTWEIGHT WEB AUDIO SFX
     // =========================================================================
     let soundOn = true;
     let audioCtx = null;
-    function beep(freq, dur = 0.08, type = "square", vol = 0.04, delay = 0) {
+    function tone(freq, dur = 0.08, type = "triangle", vol = 0.045, delay = 0) {
       if (!soundOn) return;
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -855,84 +1032,122 @@
       } catch (e) {}
     }
     const sfx = {
-      hop() { beep(370, 0.055, "square", 0.03, 0); beep(554, 0.08, "square", 0.03, 0.05); },
-      unwrap() { beep(523, 0.05, "triangle", 0.06, 0); beep(659, 0.06, "triangle", 0.06, 0.05); beep(880, 0.12, "triangle", 0.06, 0.11); },
-      sleep() { beep(330, 0.12, "sine", 0.04, 0); beep(247, 0.18, "sine", 0.035, 0.11); },
-      firework() { beep(260, 0.08, "sawtooth", 0.03, 0); beep(620, 0.12, "triangle", 0.05, 0.1); beep(940, 0.14, "sine", 0.04, 0.16); },
-      slam() { beep(180, 0.09, "sawtooth", 0.06, 0); beep(784, 0.06, "square", 0.04, 0.04); beep(987, 0.07, "square", 0.04, 0.1); },
-      tuck() { beep(440, 0.1, "sine", 0.04, 0); beep(554, 0.15, "sine", 0.04, 0.09); }
+      hop() { tone(392, 0.06, "triangle", 0.045, 0); tone(587, 0.09, "triangle", 0.045, 0.05); },
+      flip() { tone(523, 0.06, "triangle", 0.06, 0); tone(659, 0.07, "triangle", 0.06, 0.055); tone(880, 0.13, "triangle", 0.06, 0.11); },
+      sleep() { tone(330, 0.12, "sine", 0.045, 0); tone(247, 0.18, "sine", 0.04, 0.11); },
+      firework() { tone(280, 0.07, "sine", 0.04, 0); tone(660, 0.11, "triangle", 0.05, 0.09); tone(988, 0.14, "sine", 0.04, 0.16); },
+      slam() { tone(165, 0.09, "sawtooth", 0.06, 0); tone(784, 0.06, "square", 0.038, 0.04); tone(1046, 0.08, "square", 0.038, 0.1); },
+      tuck() { tone(440, 0.1, "sine", 0.045, 0); tone(554, 0.16, "sine", 0.045, 0.09); }
     };
 
     // =========================================================================
-    // FULLSCREEN CANVAS WORLD (Logical Pixel Resolution: 180 x 320)
+    // RETINA HD-2D CANVAS SETUP (Crisp at 2x / 3x DPR!)
     // =========================================================================
     const canvas = document.getElementById("worldCanvas");
     const ctx = canvas.getContext("2d");
-    const LW = 180;
-    const LH = 320;
-    canvas.width = LW;
-    canvas.height = LH;
-    ctx.imageSmoothingEnabled = false;
+    const stageFrame = document.getElementById("stageFrame");
 
-    const QF_PAL = { hair: "#222e29", shirt: "#24614d", accent: "#ebc467" };
+    let W = 390;
+    let H = 844;
+    let DPR = Math.min(window.devicePixelRatio || 2, 3);
 
-    // Season sky & meadow palettes for seamless progressive map transition
-    const SEASON_COLORS = {
-      spring: { skyTop: "#cde2d8", skyBot: "#eef3e6", ground: "#d5e4cd", path: "#efe7d5", accent: "#7fb08a" },
-      summer: { skyTop: "#b8dccf", skyBot: "#e6f2e8", ground: "#c3dec5", path: "#f0e8d6", accent: "#4d9173" },
-      autumn: { skyTop: "#e8d2b0", skyBot: "#f6ecd8", ground: "#e5d3b3", path: "#f5ede0", accent: "#cf8c3c" },
-      winter: { skyTop: "#2c3d4f", skyBot: "#5c738a", ground: "#cad6e3", path: "#edf1f5", accent: "#8ea7c2" }
-    };
+    function resizeCanvas() {
+      const rect = stageFrame.getBoundingClientRect();
+      W = rect.width;
+      H = rect.height;
+      DPR = Math.min(window.devicePixelRatio || 2, 3);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
 
-    // Progressive winding map nodes (y decreases upward as player advances Jan -> Dec)
-    const NODE_GAP = 72;
+    const QF_PAL = { hair: "#24302b", coat: "#22604c", scarf: "#f0c869" };
+
+    // =========================================================================
+    // 2.5D SNAKE ZIG-ZAG BOARD LAYOUT (Left->Right, Bend, Right->Left!)
+    // =========================================================================
+    // World coordinates centered around x = 0, y progressing nicely in a 2.5D snake board
+    const BOARD_COORDS = [
+      { wx: -105, wy: 0 },     // 1M (Row 1 L)
+      { wx: 0,    wy: -36 },   // 2M (Row 1 M)
+      { wx: 105,  wy: -72 },   // 3M (Row 1 R)
+      { wx: 105,  wy: -182 },  // 4M (Bend up-right -> Row 2 R)
+      { wx: 0,    wy: -218 },  // 5M (Row 2 M)
+      { wx: -105, wy: -254 },  // 6M (Row 2 L)
+      { wx: -105, wy: -364 },  // 7M (Bend up-left -> Row 3 L)
+      { wx: 0,    wy: -400 },  // 8M (Row 3 M)
+      { wx: 105,  wy: -436 },  // 9M (Row 3 R)
+      { wx: 105,  wy: -546 },  // 10M (Row 4 R)
+      { wx: 0,    wy: -582 },  // 11M (Row 4 M)
+      { wx: -105, wy: -618 }   // 12M (Row 4 L)
+    ];
+
     const NODES = GAME_CONFIG.months.map((m, i) => ({
       index: i,
-      x: 90 + Math.sin(i * 1.05) * 34,
-      y: -i * NODE_GAP,
+      wx: BOARD_COORDS[i].wx,
+      wy: BOARD_COORDS[i].wy,
       data: m
+    }));
+
+    const SEASONS = {
+      spring: { top: "#c7e2d5", mid: "#ebf3e6", bot: "#d4e5cc", path: "#f5eee0", tree: "#5da17a" },
+      summer: { top: "#add8c8", mid: "#e0f1e5", bot: "#bddbc2", path: "#f4ede0", tree: "#3b8262" },
+      autumn: { top: "#e7cfa8", mid: "#f7ecd6", bot: "#e5d0ab", path: "#faf3e6", tree: "#cf8234" },
+      winter: { top: "#2c3f54", mid: "#58708a", bot: "#cad7e6", path: "#eef2f7", tree: "#6a87a6" }
+    };
+
+    // Ambient seasonal particles
+    const ambientFlakes = Array.from({ length: 24 }, (_, i) => ({
+      x: Math.random() * 460,
+      y: Math.random() * 860,
+      spdY: 0.55 + Math.random() * 1.1,
+      spdX: (Math.random() - 0.5) * 0.6,
+      size: 2 + Math.random() * 3.5,
+      phase: i * 0.7
     }));
 
     // Runtime state
     const st = {
-      phase: "title", // title | map_hop | map_gift_wait | map_gift_open | map_sleep | fireworks | bedroom
+      phase: "cover", // cover | hop | tile_wait | tile_open | tile_sleep | fireworks | bedroom
       monthIdx: 0,
-      camY: 0,
-      targetCamY: 0,
+      cardIdx: 0,
+      camX: NODES[0].wx,
+      camY: NODES[0].wy,
       tick: 0,
       player: {
-        x: NODES[0].x,
-        y: NODES[0].y,
-        fromX: NODES[0].x,
-        fromY: NODES[0].y,
-        toX: NODES[0].x,
-        toY: NODES[0].y,
-        hopT: 1
+        wx: NODES[0].wx, wy: NODES[0].wy,
+        fromX: NODES[0].wx, fromY: NODES[0].wy,
+        toX: NODES[0].wx, toY: NODES[0].wy,
+        hopT: 1,
+        facingLeft: false
       },
-      gift: {
-        openT: 0, // 0 closed, 0..1 tearing open & partner jumping out
+      tileAnim: {
+        pressBounce: 0, // spring dip when landing
+        openT: 0,       // 0 closed -> 1 flipped open
         partnerPopT: 0,
         clapSpark: 0
       },
       bedroom: {
         bedShake: 0,
-        tuckLevel: 0,
         alarmRing: 0,
-        hearts: 0,
-        screenShake: 0
+        screenShake: 0,
+        tuckLevel: 0,
+        hearts: 0
       },
       particles: [],
-      fireworks: [],
       votes: {
-        wake: GAME_CONFIG.counterApi.initialWake,
-        tuck: GAME_CONFIG.counterApi.initialTuck,
-        myCount: 0
+        wake: GAME_CONFIG.counterApi.fallbackWake,
+        tuck: GAME_CONFIG.counterApi.fallbackTuck,
+        myCount: 0,
+        cloudSynced: false
       }
     };
 
-    // Load saved local votes
+    // Load local fallback votes
     try {
-      const saved = JSON.parse(localStorage.getItem("wqf_2026_slam_votes") || "null");
+      const saved = JSON.parse(localStorage.getItem("wqf_2026_hd2d_votes") || "null");
       if (saved) {
         st.votes.wake = saved.wake ?? st.votes.wake;
         st.votes.tuck = saved.tuck ?? st.votes.tuck;
@@ -941,7 +1156,10 @@
     } catch (e) {}
 
     async function syncCloud(action = null) {
-      if (!GAME_CONFIG.counterApi.enabled || !GAME_CONFIG.counterApi.endpoint) return;
+      if (!GAME_CONFIG.counterApi.enabled || !GAME_CONFIG.counterApi.endpoint) {
+        updateSyncUI();
+        return;
+      }
       try {
         const res = await fetch(
           GAME_CONFIG.counterApi.endpoint,
@@ -953,654 +1171,895 @@
         const j = await res.json();
         if (typeof j.wake === "number") st.votes.wake = j.wake;
         if (typeof j.tuck === "number") st.votes.tuck = j.tuck;
-        updateBedroomStats();
-      } catch (e) {}
+        st.votes.cloudSynced = true;
+        updateSyncUI();
+      } catch (e) {
+        updateSyncUI();
+      }
     }
 
-    function px(x, y, w, h, col) {
-      ctx.fillStyle = col;
-      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-    }
-
-    function spawnConfetti(wx, wy, colors, count = 16, worldSpace = true) {
+    function spawnBurst(x, y, colors, count = 18, worldSpace = true) {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 0.8 + Math.random() * 2.2;
+        const sp = 1.4 + Math.random() * 3.4;
         st.particles.push({
-          x: wx,
-          y: wy,
+          x, y,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 1.5,
-          life: 28 + Math.random() * 20,
+          vy: Math.sin(a) * sp - 2.4,
+          life: 30 + Math.random() * 20,
           col: colors[i % colors.length],
-          size: Math.random() > 0.5 ? 3 : 2,
+          size: 3.5 + Math.random() * 3.5,
           worldSpace
         });
       }
     }
 
-    // Draw original 14x18 pixel character
-    function drawChar(cx, baseY, pal, pose = "idle", flip = false) {
-      const ox = Math.round(cx - 7);
-      const oy = Math.round(baseY - 18);
-      const b = (gx, gy, gw, gh, c) => {
-        const rx = flip ? (14 - gx - gw) : gx;
-        px(ox + rx, oy + gy, gw, gh, c);
-      };
-
-      // Shadow
-      px(cx - 6, baseY - 1, 12, 2, "rgba(25,35,30,0.22)");
-      // Hair
-      b(3, 0, 8, 2, pal.hair);
-      b(2, 1, 10, 3, pal.hair);
-      b(2, 4, 2, 3, pal.hair);
-      b(10, 4, 2, 2, pal.hair);
-      // Face
-      b(4, 3, 6, 5, "#fce2c6");
-      b(5, 5, 1, 1, "#1e2723");
-      b(8, 5, 1, 1, "#1e2723");
-      b(4, 6, 1, 1, "#f2a496");
-      b(9, 6, 1, 1, "#f2a496");
-      // Scarf/accent
-      b(4, 8, 6, 2, pal.accent);
-      // Shirt
-      b(3, 10, 8, 5, pal.shirt);
-      // Arms
-      if (pose === "clap") {
-        b(11, 6, 2, 5, pal.shirt);
-        b(11, 5, 2, 2, "#fce2c6");
-        b(1, 10, 2, 4, pal.shirt);
-      } else if (pose === "jump") {
-        b(1, 8, 2, 4, pal.shirt);
-        b(11, 8, 2, 4, pal.shirt);
-      } else {
-        b(1, 10, 2, 4, pal.shirt);
-        b(11, 10, 2, 4, pal.shirt);
-      }
-      // Legs
-      if (pose === "jump") {
-        b(4, 15, 2, 2, "#2f3834");
-        b(8, 14, 2, 2, "#2f3834");
-      } else {
-        b(4, 15, 2, 3, "#2f3834");
-        b(8, 15, 2, 3, "#2f3834");
-      }
+    // =========================================================================
+    // HD-2D ILLUSTRATED DRAWING HELPERS (Crisp Vectors + Soft Shadows)
+    // =========================================================================
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
     }
 
-    // Draw tear-open pixel gift box on work nodes
-    function drawGiftBox(cx, baseY, boxCol, ribCol, openT, wobble) {
-      const x = Math.round(cx - 10);
-      const y = Math.round(baseY - 16);
-      const w = Math.round(wobble);
+    // Draw refined HD-2D storybook Q-version character (soft shading, zero jagged blur)
+    function drawHDChar(sx, sy, pal, pose = "idle", flip = false) {
+      ctx.save();
+      ctx.translate(sx, sy);
 
-      // Shadow
-      px(cx - 10, baseY - 1, 20, 3, "rgba(25,35,30,0.2)");
+      // Ground contact shadow
+      ctx.fillStyle = "rgba(25, 38, 32, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 16, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Box body
-      px(x + 1 + w, y + 5, 18, 11, boxCol);
-      px(x + 8 + w, y + 5, 4, 11, ribCol);
+      if (flip) ctx.scale(-1, 1);
 
-      // Box lid (flies up & tilts away when openT > 0)
-      if (openT < 0.95) {
-        const lidLift = Math.round(openT * 22);
-        const lidShift = Math.round(openT * 10);
-        ctx.globalAlpha = Math.max(0, 1 - openT * 1.15);
-        px(x + w + lidShift, y + 1 - lidLift, 20, 5, boxCol);
-        px(x + 8 + w + lidShift, y + 1 - lidLift, 4, 5, ribCol);
-        // Bow
-        px(x + 6 + w + lidShift, y - 2 - lidLift, 3, 3, ribCol);
-        px(x + 11 + w + lidShift, y - 2 - lidLift, 3, 3, ribCol);
+      // Legs
+      ctx.fillStyle = "#2d3834";
+      const legLift = pose === "jump" ? -5 : 0;
+      roundRect(-8, -11 + legLift, 6, 12, 3); ctx.fill();
+      roundRect(2, -11 + (pose === "jump" ? -2 : 0), 6, 12, 3); ctx.fill();
+
+      // Coat / Torso
+      ctx.fillStyle = pal.coat;
+      roundRect(-12, -30, 24, 21, 7);
+      ctx.fill();
+      // Subtle coat highlight
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      roundRect(-9, -28, 7, 15, 3);
+      ctx.fill();
+
+      // Arms
+      ctx.fillStyle = pal.coat;
+      if (pose === "clap") {
+        // Raised front arm for high-five
+        ctx.save();
+        ctx.translate(10, -25);
+        ctx.rotate(-0.75);
+        roundRect(-3, -15, 7, 16, 3.5);
+        ctx.fill();
+        ctx.fillStyle = "#fce2c8";
+        ctx.beginPath(); ctx.arc(0.5, -15, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        // Back arm relaxed
+        roundRect(-15, -26, 6, 14, 3); ctx.fill();
+      } else if (pose === "jump") {
+        ctx.save(); ctx.translate(-11, -25); ctx.rotate(-0.55); roundRect(-3, -11, 6, 13, 3); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.translate(11, -25); ctx.rotate(0.55); roundRect(-3, -11, 6, 13, 3); ctx.fill(); ctx.restore();
+      } else {
+        roundRect(-15, -26, 6, 14, 3); ctx.fill();
+        roundRect(9, -26, 6, 14, 3); ctx.fill();
+        ctx.fillStyle = "#fce2c8";
+        ctx.beginPath(); ctx.arc(-12, -12, 3, 0, Math.PI * 2); ctx.arc(12, -12, 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Warm Scarf
+      ctx.fillStyle = pal.scarf;
+      roundRect(-11, -33, 22, 6.5, 3);
+      ctx.fill();
+      // Scarf tail
+      roundRect(4, -30, 5, 10, 2.5);
+      ctx.fill();
+
+      // Head
+      ctx.fillStyle = "#fce2c8";
+      ctx.beginPath();
+      ctx.arc(0, -43, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soft hair cap + bangs
+      ctx.fillStyle = pal.hair;
+      ctx.beginPath();
+      ctx.arc(0, -45.5, 14.2, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.fill();
+      // Side hair & soft fringe
+      roundRect(-14, -48, 5, 11, 2.5); ctx.fill();
+      roundRect(9, -48, 5, 9, 2.5); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-5, -49, 5, 0, Math.PI * 2);
+      ctx.arc(2, -50, 5.5, 0, Math.PI * 2);
+      ctx.arc(8, -48.5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes & rosy cheeks
+      ctx.fillStyle = "#1d2622";
+      ctx.beginPath();
+      ctx.arc(-4.5, -42, 1.9, 0, Math.PI * 2);
+      ctx.arc(4.8, -42, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      // Eye sparkle
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-5.1, -42.7, 0.7, 0, Math.PI * 2);
+      ctx.arc(4.2, -42.7, 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      // Blush
+      ctx.fillStyle = "rgba(235, 130, 118, 0.5)";
+      ctx.beginPath();
+      ctx.ellipse(-8.2, -39, 2.6, 1.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(8.2, -39, 2.6, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Gentle smile
+      ctx.strokeStyle = "#8a5a44";
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0.2, -39.2, 2.8, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Draw 2.5D Thick Stepping Tile with Trapdoor Flip-Open Animation!
+    function draw25DTile(sx, sy, node, isCurrent, isPast, openT, pressDip) {
+      const m = node.data;
+      const w = 78;
+      const h = 42;
+      const depth = 13;
+      const y = sy + pressDip;
+
+      ctx.save();
+      ctx.translate(sx, y);
+
+      // Soft drop shadow beneath floating tile
+      ctx.fillStyle = "rgba(25, 38, 32, 0.18)";
+      roundRect(-w / 2 + 2, -h / 2 + depth + 4, w - 4, h, 14);
+      ctx.fill();
+
+      // 2.5D Extruded Side Thickness
+      ctx.fillStyle = isCurrent ? m.tileSide : isPast ? "#7ca38f" : "#bfb49f";
+      roundRect(-w / 2, -h / 2 + depth, w, h, 13);
+      ctx.fill();
+      ctx.strokeStyle = "#24302a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Inner recessed chamber (visible when tile lid flips open!)
+      ctx.fillStyle = m.mode === "sleep" ? "#2e4661" : "#fff4d9";
+      roundRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 10);
+      ctx.fill();
+
+      // Glowing light beam when work tile flips open
+      if (openT > 0.1 && m.mode === "work") {
+        const beamGrad = ctx.createLinearGradient(0, -10, 0, -95);
+        beamGrad.addColorStop(0, `rgba(255, 224, 138, ${0.42 * openT})`);
+        beamGrad.addColorStop(1, "rgba(255, 224, 138, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(26, 0);
+        ctx.lineTo(44, -95);
+        ctx.lineTo(-44, -95);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Hinged Top Lid of the Tile (flips open upward around top edge -h/2!)
+      const lidScaleY = Math.max(0.08, 1 - openT * 0.92);
+      ctx.save();
+      ctx.translate(0, -h / 2);
+      ctx.scale(1, lidScaleY);
+      ctx.translate(0, h / 2);
+
+      ctx.fillStyle = isCurrent
+        ? (m.mode === "sleep" ? "#d5e4f5" : "#fcf4e1")
+        : isPast ? "#dfeee6" : "#faf5ea";
+      roundRect(-w / 2, -h / 2, w, h, 13);
+      ctx.fill();
+
+      // Colored accent rim on top face
+      ctx.strokeStyle = isCurrent ? m.tileColor : "#24302a";
+      ctx.lineWidth = isCurrent ? 2.5 : 1.8;
+      ctx.stroke();
+
+      // Crisp Month Label on closed lid
+      if (openT < 0.55) {
+        ctx.globalAlpha = Math.max(0, 1 - openT * 2);
+        ctx.fillStyle = isCurrent ? m.tileSide : "#24302a";
+        ctx.font = "700 14px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${m.month} 月`, 0, -2);
+        ctx.fillStyle = "#707e77";
+        ctx.font = "600 10px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillText(m.mode === "sleep" ? "休眠格" : "机关格", 0, 12);
         ctx.globalAlpha = 1;
       }
+      ctx.restore();
+
+      // If sleep tile is flipped open, render cozy mini bed right on the tile!
+      if (m.mode === "sleep" && openT > 0.45) {
+        ctx.globalAlpha = Math.min(1, (openT - 0.45) * 2.2);
+        drawMiniBedOnTile(0, 2, st.tick);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
     }
 
-    // Draw cozy sleeping cot on map sleep nodes
-    function drawMapSleepCot(cx, baseY, hasSleeper, tick) {
-      const x = Math.round(cx - 16);
-      const y = Math.round(baseY - 12);
-      px(x, y + 5, 32, 7, "#7c5a3c");
-      px(x + 2, y + 4, 28, 5, "#f7f3e8");
-      px(x + 3, y + 2, 8, 4, "#ffffff");
-      if (hasSleeper) {
-        px(x + 5, y + 0, 7, 3, QF_PAL.hair);
-        px(x + 6, y + 2, 6, 4, "#fce2c6");
-        px(x + 7, y + 4, 2, 1, "#222e29");
-        px(x + 12, y + 2, 18, 7, "#24614d");
-        px(x + 12, y + 2, 3, 7, "#deede7");
-        // Zzz
-        const p = (tick % 80) / 80;
-        ctx.fillStyle = "#3f5c82";
-        ctx.font = "bold 7px monospace";
-        ctx.fillText("z", x + 13, y - 2 - p * 9);
-        ctx.fillText("Z", x + 19, y - 7 - ((p + 0.4) % 1) * 10);
-      } else {
-        px(x + 13, y + 3, 16, 6, "#5a7294");
-      }
+    function drawMiniBedOnTile(cx, cy, tick) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Wood frame
+      ctx.fillStyle = "#7a583b";
+      roundRect(-30, -10, 60, 22, 6); ctx.fill();
+      // White pillow
+      ctx.fillStyle = "#ffffff";
+      roundRect(-26, -8, 18, 15, 5); ctx.fill();
+      // Qingfeng head resting on pillow
+      ctx.fillStyle = "#fce2c8";
+      ctx.beginPath(); ctx.arc(-16, -2, 8.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = QF_PAL.hair;
+      ctx.beginPath(); ctx.arc(-18, -4, 8.8, Math.PI * 0.7, Math.PI * 1.9); ctx.fill();
+      // Closed peaceful eyes
+      ctx.strokeStyle = "#1d2622"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-16, -1); ctx.lineTo(-12.5, -1); ctx.stroke();
+      // Fluffy pine-green quilt
+      ctx.fillStyle = "#22604c";
+      roundRect(-6, -10, 34, 21, 6); ctx.fill();
+      ctx.fillStyle = "#dff0e8";
+      roundRect(-6, -10, 7, 21, 3); ctx.fill();
+
+      // Floating crisp Zzz
+      const p = (tick % 90) / 90;
+      ctx.fillStyle = "#e8f1fc";
+      ctx.font = "700 13px ui-monospace, monospace";
+      ctx.fillText("z", -8, -16 - p * 18);
+      ctx.font = "700 16px ui-monospace, monospace";
+      ctx.fillText("Z", 3, -24 - ((p + 0.35) % 1) * 20);
+      ctx.restore();
     }
 
     // =========================================================================
-    // DRAW PROGRESSIVE MAP SCENE (Jan -> Dec)
+    // DRAW 2.5D SNAKE SEASONAL MAP
     // =========================================================================
     function drawMapWorld() {
       const curNode = NODES[st.monthIdx];
-      const pal = SEASON_COLORS[curNode.data.season];
-      const isNightSleep = st.phase === "map_sleep";
+      const sea = SEASONS[curNode.data.season];
+      const isNight = st.phase === "tile_sleep";
 
       // Sky gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, LH);
-      skyGrad.addColorStop(0, isNightSleep ? "#2b3b4e" : pal.skyTop);
-      skyGrad.addColorStop(0.55, isNightSleep ? "#4c627a" : pal.skyBot);
-      skyGrad.addColorStop(1, isNightSleep ? "#5f7487" : pal.ground);
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, LW, LH);
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, isNight ? "#223347" : sea.top);
+      bg.addColorStop(0.55, isNight ? "#3c526b" : sea.mid);
+      bg.addColorStop(1, isNight ? "#526980" : sea.bot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
 
-      // Soft decorative clouds or stars
-      if (isNightSleep || curNode.data.season === "winter") {
-        for (let i = 0; i < 16; i++) {
-          const sx = (i * 37 + 13) % LW;
-          const sy = (i * 23 + 11) % 110;
-          const blink = ((st.tick + i * 11) % 60) < 42;
-          if (blink) px(sx, sy, 2, 2, "rgba(255,244,205,0.75)");
-        }
-      } else {
-        const cx1 = ((st.tick * 0.12) % (LW + 40)) - 20;
-        const cx2 = ((st.tick * 0.08 + 90) % (LW + 40)) - 20;
-        px(cx1, 34, 24, 6, "rgba(255,255,255,0.62)");
-        px(cx1 + 5, 30, 14, 5, "rgba(255,255,255,0.62)");
-        px(cx2, 58, 20, 5, "rgba(255,255,255,0.5)");
-      }
+      // Smooth 2D camera follow (both X and Y follow the snake path!)
+      const targetX = curNode.wx * 0.42;
+      const targetY = curNode.wy + H * 0.14;
+      st.camX += (targetX - st.camX) * 0.09;
+      st.camY += (targetY - st.camY) * 0.09;
 
-      // Smooth camera follow (keeps current node in upper-middle sweet spot so bottom RPG dialog never covers it!)
-      st.targetCamY = curNode.y - 132;
-      st.camY += (st.targetCamY - st.camY) * 0.1;
+      const sx = (wx) => W / 2 + (wx - st.camX);
+      const sy = (wy) => H * 0.44 + (wy - st.camY);
 
-      const toScreenY = (wy) => Math.round(wy - st.camY);
+      // Soft hill silhouettes in background
+      ctx.fillStyle = isNight ? "rgba(25, 38, 54, 0.28)" : "rgba(255, 255, 255, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(W * 0.2, H * 0.25, 160, 70, 0, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.85, H * 0.32, 180, 80, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Draw continuous winding pixel path connecting Jan -> Dec
-      ctx.strokeStyle = isNightSleep ? "rgba(235,242,248,0.45)" : pal.path;
-      ctx.lineWidth = 14;
+      // Continuous curving 2.5D stone bridge connecting all 12 months
+      ctx.save();
+      ctx.strokeStyle = isNight ? "rgba(232, 240, 248, 0.35)" : sea.path;
+      ctx.lineWidth = 22;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
       NODES.forEach((n, idx) => {
-        const sy = toScreenY(n.y);
-        if (idx === 0) ctx.moveTo(n.x, sy);
-        else ctx.lineTo(n.x, sy);
+        const x = sx(n.wx), y = sy(n.wy);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
       });
       ctx.stroke();
 
-      // Inner dashed trail line
-      ctx.strokeStyle = isNightSleep ? "rgba(255,255,255,0.35)" : "rgba(36,97,77,0.28)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
+      // Dashed footpath centerpiece
+      ctx.strokeStyle = isNight ? "rgba(255, 255, 255, 0.3)" : "rgba(34, 96, 76, 0.26)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 7]);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.restore();
 
-      // Draw trees / bushes along the path sides
-      for (let i = 0; i < NODES.length; i++) {
-        const n = NODES[i];
-        const sy = toScreenY(n.y);
-        if (sy < -40 || sy > LH + 40) continue;
-        const treeX = n.x > 90 ? 22 : 146;
-        px(treeX + 4, sy - 6, 4, 8, "#6f5038");
-        px(treeX, sy - 16, 12, 11, isNightSleep ? "#2f4f4a" : pal.accent);
-        px(treeX + 2, sy - 20, 8, 5, isNightSleep ? "#3d635d" : pal.accent);
-      }
-
-      // Draw each month tile & its prop (Gift box OR Sleep cot)
+      // Decorative trees along the bends
       NODES.forEach((n, idx) => {
-        const sy = toScreenY(n.y);
-        if (sy < -40 || sy > LH + 40) return;
-
-        const isCurrent = idx === st.monthIdx;
-        const isPast = idx < st.monthIdx;
-
-        // Stepping stone tile
-        px(n.x - 20, sy - 5, 40, 11, "#232d28");
-        px(
-          n.x - 18,
-          sy - 4,
-          36,
-          9,
-          isCurrent
-            ? n.data.mode === "sleep" ? "#c9dcf2" : "#fae4b4"
-            : isPast ? "#d6e5db" : "#f7f2e7"
-        );
-
-        // Month number stamp on stone
-        ctx.fillStyle = "#232d28";
-        ctx.font = "bold 7px monospace";
-        ctx.textAlign = "center";
-        ctx.fillText(`${n.data.month}M`, n.x, sy + 3);
-        ctx.textAlign = "left";
-
-        // Prop on node
-        if (n.data.mode === "work") {
-          if (idx > st.monthIdx) {
-            drawGiftBox(n.x + 12, sy - 3, n.data.giftColor, n.data.ribbonColor, 0, 0);
-          } else if (isCurrent && (st.phase === "map_gift_wait" || st.phase === "map_hop")) {
-            const wobble = st.phase === "map_gift_wait" ? Math.sin(st.tick * 0.28) * 1.4 : 0;
-            drawGiftBox(n.x + 14, sy - 3, n.data.giftColor, n.data.ribbonColor, 0, wobble);
-          } else if (isCurrent && st.phase === "map_gift_open") {
-            drawGiftBox(n.x + 14, sy - 3, n.data.giftColor, n.data.ribbonColor, st.gift.openT, 0);
-          }
-        } else {
-          const sleepingHere = isCurrent && st.phase === "map_sleep";
-          drawMapSleepCot(n.x, sy - 3, sleepingHere, st.tick);
-        }
+        const tx = sx(n.wx + (n.wx >= 0 ? 68 : -68));
+        const ty = sy(n.wy - 18);
+        if (ty < -60 || ty > H + 60) return;
+        ctx.fillStyle = "#75543a";
+        roundRect(tx - 4, ty - 6, 8, 18, 3); ctx.fill();
+        ctx.fillStyle = isNight ? "#2e4e4a" : sea.tree;
+        ctx.beginPath();
+        ctx.arc(tx, ty - 16, 16, 0, Math.PI * 2);
+        ctx.arc(tx - 10, ty - 10, 11, 0, Math.PI * 2);
+        ctx.arc(tx + 10, ty - 10, 11, 0, Math.PI * 2);
+        ctx.fill();
       });
 
-      // Update player hop
-      if (st.player.hopT < 1) {
-        st.player.hopT = Math.min(1, st.player.hopT + 0.055);
-        st.player.x = st.player.fromX + (st.player.toX - st.player.fromX) * st.player.hopT;
-        st.player.y = st.player.fromY + (st.player.toY - st.player.fromY) * st.player.hopT;
-        if (st.player.hopT >= 1) {
-          onArriveAtMonth();
-        }
+      // Decay landing spring bounce
+      if (st.tileAnim.pressBounce > 0.1) st.tileAnim.pressBounce *= 0.82;
+      else st.tileAnim.pressBounce = 0;
+
+      // Render 2.5D tiles back-to-front (higher index first since y decreases upward)
+      for (let i = NODES.length - 1; i >= 0; i--) {
+        const n = NODES[i];
+        const x = sx(n.wx), y = sy(n.wy);
+        if (y < -90 || y > H + 90) continue;
+        const isCurrent = i === st.monthIdx;
+        const isPast = i < st.monthIdx;
+        const openT = isCurrent && (st.phase === "tile_open" || st.phase === "tile_sleep") ? st.tileAnim.openT : 0;
+        const dip = isCurrent ? st.tileAnim.pressBounce : 0;
+        draw25DTile(x, y, n, isCurrent, isPast, openT, dip);
       }
 
-      const pyScreen = toScreenY(st.player.y);
-      const hopArc = st.player.hopT < 1 ? Math.sin(st.player.hopT * Math.PI) * 20 : 0;
+      // Advance player hop
+      if (st.player.hopT < 1) {
+        st.player.hopT = Math.min(1, st.player.hopT + 0.055);
+        const t = st.player.hopT;
+        st.player.wx = st.player.fromX + (st.player.toX - st.player.fromX) * t;
+        st.player.wy = st.player.fromY + (st.player.toY - st.player.fromY) * t;
+        if (st.player.hopT >= 1) onLandOnTile();
+      }
 
-      // Render player + partner on current node
-      if (st.phase === "map_sleep") {
-        // Player is already drawn tucked inside the cot!
-      } else if (st.phase === "map_gift_open") {
-        if (st.gift.openT < 1) st.gift.openT = Math.min(1, st.gift.openT + 0.075);
-        if (st.gift.openT > 0.35 && st.gift.partnerPopT < 1) {
-          st.gift.partnerPopT = Math.min(1, st.gift.partnerPopT + 0.08);
-          if (st.gift.partnerPopT >= 1 && st.gift.clapSpark === 0) {
-            st.gift.clapSpark = 28;
-            spawnConfetti(curNode.x, curNode.y - 18, ["#f5c24c", "#cf4e3c", "#fcf8ef"], 10, true);
+      const px = sx(st.player.wx);
+      const py = sy(st.player.wy);
+      const hopLift = st.player.hopT < 1 ? Math.sin(st.player.hopT * Math.PI) * 48 : 0;
+
+      // Render characters on current tile
+      if (st.phase === "tile_sleep") {
+        if (st.tileAnim.openT < 1) st.tileAnim.openT = Math.min(1, st.tileAnim.openT + 0.08);
+        if (st.tileAnim.openT < 0.5) {
+          drawHDChar(px, py - 4, QF_PAL, "jump", st.player.facingLeft);
+        }
+      } else if (st.phase === "tile_open") {
+        if (st.tileAnim.openT < 1) st.tileAnim.openT = Math.min(1, st.tileAnim.openT + 0.085);
+        if (st.tileAnim.openT > 0.35 && st.tileAnim.partnerPopT < 1) {
+          st.tileAnim.partnerPopT = Math.min(1, st.tileAnim.partnerPopT + 0.08);
+          if (st.tileAnim.partnerPopT >= 1 && st.tileAnim.clapSpark === 0) {
+            st.tileAnim.clapSpark = 34;
+            spawnBurst(curNode.wx, curNode.wy - 34, ["#f5c24c", "#cf4c3a", "#fcf9f2"], 16, true);
           }
         }
-        const popArc = Math.sin(st.gift.partnerPopT * Math.PI) * 18;
-        const clapped = st.gift.partnerPopT >= 1;
-        const bob = clapped ? Math.sin(st.tick * 0.14) * 1 : 0;
+        const popLift = Math.sin(st.tileAnim.partnerPopT * Math.PI) * 34;
+        const clapped = st.tileAnim.partnerPopT >= 1;
+        const bob = clapped ? Math.sin(st.tick * 0.12) * 2 : 0;
 
-        drawChar(curNode.x - 11, pyScreen - 3 + bob, QF_PAL, clapped ? "clap" : "idle", false);
-        if (curNode.data.partner && st.gift.partnerPopT > 0) {
-          drawChar(curNode.x + 12, pyScreen - 3 - popArc + bob, curNode.data.partner, clapped ? "clap" : "jump", true);
+        drawHDChar(sx(curNode.wx) - 18, sy(curNode.wy) - 4 + bob, QF_PAL, clapped ? "clap" : "idle", false);
+        if (curNode.data.partner && st.tileAnim.partnerPopT > 0) {
+          drawHDChar(sx(curNode.wx) + 19, sy(curNode.wy) - 4 - popLift + bob, curNode.data.partner, clapped ? "clap" : "jump", true);
         }
-        if (st.gift.clapSpark > 0) {
-          st.gift.clapSpark--;
-          ctx.fillStyle = "#cf4e3c";
-          ctx.font = "bold 7px monospace";
+
+        // Crisp high-five badge (Retina text, zero blur!)
+        if (st.tileAnim.clapSpark > 0) {
+          st.tileAnim.clapSpark--;
+          ctx.fillStyle = "#cf4c3a";
+          ctx.font = "800 14px -apple-system, BlinkMacSystemFont, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("★ 击掌!", curNode.x, pyScreen - 26);
+          ctx.fillText("★ 击掌！", sx(curNode.wx), sy(curNode.wy) - 68);
           ctx.textAlign = "left";
         }
       } else {
         const pose = st.player.hopT < 1 ? "jump" : "idle";
-        const offsetX = (st.phase === "map_gift_wait") ? -12 : 0;
-        drawChar(st.player.x + offsetX, pyScreen - 3 - hopArc, QF_PAL, pose, false);
+        drawHDChar(px, py - 4 - hopLift + st.tileAnim.pressBounce, QF_PAL, pose, st.player.facingLeft);
       }
 
-      // Draw world-space particles
-      drawParticles(toScreenY);
+      // Draw seasonal ambient weather particles (rain / fireflies / leaves / snow)
+      drawAmbientWeather(curNode.data.season, isNight);
+
+      // Draw burst particles
+      drawParticles(sx, sy);
+    }
+
+    function drawAmbientWeather(season, isNight) {
+      ambientFlakes.forEach((f) => {
+        f.y += f.spdY * (season === "spring" && !isNight ? 3.2 : 1);
+        f.x += f.spdX + Math.sin(st.tick * 0.02 + f.phase) * 0.35;
+        if (f.y > H + 12) { f.y = -12; f.x = Math.random() * W; }
+        if (f.x < -12) f.x = W + 12;
+        if (f.x > W + 12) f.x = -12;
+
+        if (isNight || season === "summer") {
+          ctx.fillStyle = isNight ? "rgba(255, 240, 185, 0.55)" : "rgba(245, 232, 130, 0.65)";
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 0.55, 0, Math.PI * 2); ctx.fill();
+        } else if (season === "spring") {
+          ctx.strokeStyle = "rgba(110, 165, 145, 0.35)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - 3, f.y + 10); ctx.stroke();
+        } else if (season === "autumn") {
+          ctx.fillStyle = "rgba(218, 138, 48, 0.58)";
+          ctx.beginPath(); ctx.ellipse(f.x, f.y, f.size, f.size * 0.55, f.phase, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 0.65, 0, Math.PI * 2); ctx.fill();
+        }
+      });
     }
 
     // =========================================================================
-    // DRAW FAKE FIREWORKS SCENE (End of Dec)
+    // FAKE FIREWORKS SCENE
     // =========================================================================
-    function drawFireworksScene() {
-      const g = ctx.createLinearGradient(0, 0, 0, LH);
-      g.addColorStop(0, "#121b26");
-      g.addColorStop(1, "#243647");
+    function drawFireworks() {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "#101926");
+      g.addColorStop(1, "#22354a");
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, LW, LH);
+      ctx.fillRect(0, 0, W, H);
 
-      // Stars
-      for (let i = 0; i < 24; i++) {
-        px((i * 43 + 7) % LW, (i * 29 + 11) % 210, 1.5, 1.5, "rgba(255,244,210,0.65)");
+      for (let i = 0; i < 30; i++) {
+        ctx.fillStyle = "rgba(255, 244, 210, 0.65)";
+        ctx.beginPath();
+        ctx.arc((i * 53 + 17) % W, (i * 37 + 23) % (H * 0.65), 1.4, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Launch fake pixel fireworks periodically
-      if (st.tick % 26 === 0) {
-        const fx = 30 + Math.random() * 120;
-        const fy = 45 + Math.random() * 115;
-        const cols = [["#f7c959", "#ff7c66", "#fff5d6"], ["#7ee0b8", "#b3f0d8", "#ffffff"], ["#9cc4ff", "#e8b3ff", "#ffffff"]][Math.floor(Math.random() * 3)];
-        spawnConfetti(fx, fy, cols, 22, false);
+      if (st.tick % 24 === 0) {
+        const fx = 60 + Math.random() * (W - 120);
+        const fy = 110 + Math.random() * (H * 0.34);
+        const cols = [["#f7c959", "#ff7c66", "#fff6d9"], ["#7ee0b8", "#b3f0d8", "#ffffff"], ["#9cc4ff", "#e8b3ff", "#ffffff"]][Math.floor(Math.random() * 3)];
+        spawnBurst(fx, fy, cols, 24, false);
         sfx.firework();
       }
 
-      // Rooftop silhouette + tiny Qingfeng watching fireworks
-      px(0, 260, LW, 60, "#16212b");
-      drawChar(90, 262, QF_PAL, "idle", false);
+      // Rooftop silhouette + Qingfeng watching
+      ctx.fillStyle = "#14202b";
+      ctx.fillRect(0, H * 0.78, W, H * 0.22);
+      drawHDChar(W / 2, H * 0.78 + 2, QF_PAL, "idle", false);
 
-      drawParticles((y) => y);
+      drawParticles((x) => x, (y) => y);
     }
 
     // =========================================================================
-    // DRAW FINALE MORNING BEDROOM SCENE (Window Open + Alarm Clock + Bed)
+    // MORNING BEDROOM SCENE (Crisp HD-2D Sunlit Room + Twin-Bell Alarm Clock)
     // =========================================================================
-    function drawBedroomScene() {
-      const sx = st.bedroom.screenShake > 0 ? Math.sin(st.tick * 2.4) * 2.5 : 0;
+    function drawBedroom() {
+      const sx = st.bedroom.screenShake > 0 ? Math.sin(st.tick * 2.4) * 4 : 0;
       if (st.bedroom.screenShake > 0) st.bedroom.screenShake--;
 
       ctx.save();
       ctx.translate(sx, 0);
 
-      // Warm morning bedroom wall
-      px(0, 0, LW, 210, "#f5ead6");
-      // Wooden floor
-      px(0, 210, LW, 110, "#cfa87c");
-      px(0, 210, LW, 3, "#a88055");
+      // Warm cream bedroom wall & wood floor
+      const floorY = H * 0.62;
+      ctx.fillStyle = "#f5ebd8";
+      ctx.fillRect(0, 0, W, floorY);
+      ctx.fillStyle = "#cfa77a";
+      ctx.fillRect(0, floorY, W, H - floorY);
+      ctx.fillStyle = "#ab8256";
+      ctx.fillRect(0, floorY, W, 6);
 
-      // Open morning window with sunlit sky & sunbeam
-      px(52, 68, 76, 56, "#694a31");
-      px(56, 72, 68, 48, "#b7dff2");
-      // Morning sun inside window
-      px(102, 80, 12, 12, "#ffd56b");
+      // Sunlit Open Window
+      const winW = 160, winH = 112;
+      const winX = W / 2 - winW / 2;
+      const winY = floorY - 210;
+      ctx.fillStyle = "#6c4b32";
+      roundRect(winX - 7, winY - 7, winW + 14, winH + 14, 10); ctx.fill();
+      ctx.fillStyle = "#b8dff2";
+      roundRect(winX, winY, winW, winH, 6); ctx.fill();
+      // Morning sun
+      ctx.fillStyle = "#ffd66b";
+      ctx.beginPath(); ctx.arc(winX + winW - 36, winY + 34, 18, 0, Math.PI * 2); ctx.fill();
       // Window crossbars
-      px(89, 72, 2, 48, "#694a31");
-      px(56, 95, 68, 2, "#694a31");
-      // Soft diagonal sunbeam onto bed
+      ctx.fillStyle = "#6c4b32";
+      ctx.fillRect(W / 2 - 3, winY, 6, winH);
+      ctx.fillRect(winX, winY + winH / 2 - 3, winW, 6);
+
+      // Diagonal morning sunbeam
       ctx.fillStyle = "rgba(255, 232, 158, 0.24)";
       ctx.beginPath();
-      ctx.moveTo(56, 120);
-      ctx.lineTo(124, 120);
-      ctx.lineTo(156, 225);
-      ctx.lineTo(24, 225);
+      ctx.moveTo(winX, winY + winH);
+      ctx.lineTo(winX + winW, winY + winH);
+      ctx.lineTo(W * 0.88, floorY + 30);
+      ctx.lineTo(W * 0.12, floorY + 30);
       ctx.closePath();
       ctx.fill();
 
       // Nightstand + Retro Twin-Bell Alarm Clock
-      px(136, 178, 28, 34, "#8a6240");
-      px(139, 182, 22, 10, "#704d30");
-      const ringJitter = st.bedroom.alarmRing > 0 ? Math.sin(st.tick * 2.8) * 2 : 0;
+      const nsX = W / 2 + 86;
+      const nsY = floorY - 58;
+      ctx.fillStyle = "#8a6240";
+      roundRect(nsX, nsY, 58, 62, 7); ctx.fill();
+      ctx.fillStyle = "#704d30";
+      roundRect(nsX + 7, nsY + 9, 44, 18, 4); ctx.fill();
+
+      const ringJ = st.bedroom.alarmRing > 0 ? Math.sin(st.tick * 2.8) * 4 : 0;
       if (st.bedroom.alarmRing > 0) st.bedroom.alarmRing--;
-      const ax = 144 + ringJitter;
-      const ay = 165;
+      const cx = nsX + 29 + ringJ;
+      const cy = nsY - 16;
       // Bells
-      px(ax - 2, ay - 2, 5, 4, "#e09128");
-      px(ax + 11, ay - 2, 5, 4, "#e09128");
+      ctx.fillStyle = "#e59b32";
+      ctx.beginPath(); ctx.arc(cx - 12, cy - 12, 7, 0, Math.PI * 2); ctx.arc(cx + 12, cy - 12, 7, 0, Math.PI * 2); ctx.fill();
       // Clock body
-      px(ax, ay, 14, 13, "#cf4e3c");
-      px(ax + 2, ay + 2, 10, 9, "#fffdf5");
-      px(ax + 6, ay + 4, 2, 4, "#1e2723");
-      px(ax + 6, ay + 6, 4, 2, "#1e2723");
+      ctx.fillStyle = "#cf4c3a";
+      ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fffdf6";
+      ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#1d2622"; ctx.lineWidth = 2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 7); ctx.moveTo(cx, cy); ctx.lineTo(cx + 6, cy + 2); ctx.stroke();
 
-      // Big Cozy Bed with Qingfeng tossing & turning!
-      const bShake = st.bedroom.bedShake > 0 ? Math.sin(st.tick * 2.2) * 3 : 0;
+      // Big Cozy Bed with Qingfeng!
+      const bShake = st.bedroom.bedShake > 0 ? Math.sin(st.tick * 2.3) * 5 : 0;
       if (st.bedroom.bedShake > 0) st.bedroom.bedShake--;
-      const bx = Math.round(32 + bShake);
-      const by = 172;
+      const bx = W / 2 - 120 + bShake;
+      const by = floorY - 72;
 
-      // Bed headboard & frame
-      px(bx, by - 4, 8, 42, "#6b4a2f");
-      px(bx + 88, by + 10, 8, 28, "#6b4a2f");
-      px(bx + 6, by + 22, 84, 14, "#875f3e");
+      // Bed frame & headboard
+      ctx.fillStyle = "#6b4a2f";
+      roundRect(bx, by - 14, 16, 90, 6); ctx.fill();
+      roundRect(bx + 174, by + 16, 16, 60, 6); ctx.fill();
+      ctx.fillStyle = "#8a6240";
+      roundRect(bx + 12, by + 42, 168, 28, 8); ctx.fill();
       // Mattress & pillow
-      px(bx + 8, by + 14, 80, 10, "#fbf8ef");
-      px(bx + 10, by + 6, 20, 10, "#ffffff");
+      ctx.fillStyle = "#fcf9f2";
+      roundRect(bx + 16, by + 26, 160, 22, 8); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      roundRect(bx + 20, by + 10, 42, 22, 10); ctx.fill();
 
-      // Qingfeng head on pillow
-      px(bx + 14, by + 2, 16, 6, QF_PAL.hair);
-      px(bx + 15, by + 7, 14, 8, "#fce2c6");
-      // Eyes (scrunched when alarm rings, peacefully closed otherwise)
+      // Qingfeng resting on pillow
+      ctx.fillStyle = "#fce2c8";
+      ctx.beginPath(); ctx.arc(bx + 44, by + 18, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = QF_PAL.hair;
+      ctx.beginPath(); ctx.arc(bx + 41, by + 14, 16.5, Math.PI * 0.78, Math.PI * 1.95); ctx.fill();
+      // Eyes (scrunched when shaken, peaceful when resting)
+      ctx.strokeStyle = "#1d2622"; ctx.lineWidth = 2; ctx.lineCap = "round";
       if (st.bedroom.bedShake > 0) {
-        px(bx + 18, by + 10, 3, 2, "#1e2723");
-        px(bx + 24, by + 10, 3, 2, "#1e2723");
+        ctx.beginPath();
+        ctx.moveTo(bx + 38, by + 17); ctx.lineTo(bx + 43, by + 20); ctx.lineTo(bx + 38, by + 23);
+        ctx.moveTo(bx + 54, by + 17); ctx.lineTo(bx + 49, by + 20); ctx.lineTo(bx + 54, by + 23);
+        ctx.stroke();
       } else {
-        px(bx + 18, by + 10, 3, 1, "#1e2723");
-        px(bx + 24, by + 10, 3, 1, "#1e2723");
+        ctx.beginPath();
+        ctx.moveTo(bx + 38, by + 20); ctx.lineTo(bx + 44, by + 20);
+        ctx.moveTo(bx + 49, by + 20); ctx.lineTo(bx + 55, by + 20);
+        ctx.stroke();
       }
-      px(bx + 16, by + 12, 2, 1, "#f2a496");
+      ctx.fillStyle = "rgba(235, 130, 118, 0.5)";
+      ctx.beginPath(); ctx.ellipse(bx + 35, by + 24, 3.5, 2, 0, 0, Math.PI * 2); ctx.fill();
 
-      // Pine-green quilt (pulls up higher when tucked!)
-      const lift = Math.min(6, st.bedroom.tuckLevel);
-      px(bx + 28 - lift, by + 7 - Math.floor(lift / 2), 60 + lift, 18 + Math.floor(lift / 2), "#24614d");
-      px(bx + 28 - lift, by + 7 - Math.floor(lift / 2), 8, 18 + Math.floor(lift / 2), "#deede7");
-      px(bx + 46, by + 12, 3, 3, "#f5d784");
-      px(bx + 64, by + 15, 3, 3, "#f5d784");
+      // Pine-green fluffy quilt
+      const lift = Math.min(12, st.bedroom.tuckLevel * 2);
+      ctx.fillStyle = "#22604c";
+      roundRect(bx + 56 - lift, by + 12 - lift * 0.4, 120 + lift, 38 + lift * 0.4, 12); ctx.fill();
+      ctx.fillStyle = "#e0efe9";
+      roundRect(bx + 56 - lift, by + 12 - lift * 0.4, 14, 38 + lift * 0.4, 6); ctx.fill();
+      // Quilt stars
+      ctx.fillStyle = "#f5d784";
+      ctx.beginPath();
+      ctx.arc(bx + 98, by + 26, 3.5, 0, Math.PI * 2);
+      ctx.arc(bx + 136, by + 32, 3.5, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Floating Zzz or Hearts
+      // Floating crisp Zzz or Hearts
       if (st.bedroom.hearts > 0) {
         st.bedroom.hearts--;
         ctx.fillStyle = "#e06d5c";
-        ctx.font = "9px sans-serif";
-        ctx.fillText("♥", bx + 34, by - 4 - (30 - st.bedroom.hearts) * 0.4);
-        ctx.fillText("♥", bx + 54, by - 10 - (30 - st.bedroom.hearts) * 0.35);
+        ctx.font = "700 18px sans-serif";
+        ctx.fillText("♥", bx + 66, by - 6 - (30 - st.bedroom.hearts) * 0.8);
+        ctx.fillText("♥", bx + 106, by - 16 - (30 - st.bedroom.hearts) * 0.7);
       } else {
         const p = (st.tick % 90) / 90;
-        ctx.fillStyle = "#3f5c82";
-        ctx.font = "bold 8px monospace";
-        ctx.fillText("z", bx + 32, by - 4 - p * 12);
-        ctx.font = "bold 10px monospace";
-        ctx.fillText("Z", bx + 42, by - 10 - ((p + 0.35) % 1) * 14);
+        ctx.fillStyle = "#45658a";
+        ctx.font = "700 15px ui-monospace, monospace";
+        ctx.fillText("z", bx + 62, by - 6 - p * 22);
+        ctx.font = "700 19px ui-monospace, monospace";
+        ctx.fillText("Z", bx + 80, by - 18 - ((p + 0.35) % 1) * 26);
       }
 
-      drawParticles((y) => y);
+      drawParticles((x) => x, (y) => y);
       ctx.restore();
     }
 
-    function drawParticles(mapY) {
+    function drawParticles(mapX, mapY) {
       st.particles = st.particles.filter((p) => p.life > 0);
       st.particles.forEach((p) => {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.06;
+        p.vy += 0.1;
         p.life--;
-        const sy = p.worldSpace ? mapY(p.y) : p.y;
-        px(p.x, sy, p.size, p.size, p.col);
+        const x = p.worldSpace ? mapX(p.x) : p.x;
+        const y = p.worldSpace ? mapY(p.y) : p.y;
+        ctx.fillStyle = p.col;
+        ctx.beginPath();
+        ctx.arc(x, y, p.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
       });
     }
 
-    function mainLoop() {
+    function loop() {
       st.tick++;
-      if (st.phase === "fireworks") drawFireworksScene();
-      else if (st.phase === "bedroom") drawBedroomScene();
+      if (st.phase === "fireworks") drawFireworks();
+      else if (st.phase === "bedroom") drawBedroom();
       else drawMapWorld();
-      requestAnimationFrame(mainLoop);
+      requestAnimationFrame(loop);
     }
 
     // =========================================================================
-    // GAME FLOW & INTERACTIVE UI CONTROLLERS
+    // UI FLOW & MULTI-EVENT SWIPEABLE CARDS
     // =========================================================================
     const hudMonthText = document.getElementById("hudMonthText");
-    const progressDots = document.getElementById("progressDots");
-    const titleOverlay = document.getElementById("titleOverlay");
-    const tapGiftBtn = document.getElementById("tapGiftBtn");
-    const rpgDialog = document.getElementById("rpgDialog");
-    const rpgTitle = document.getElementById("rpgTitle");
-    const rpgBadge = document.getElementById("rpgBadge");
-    const rpgChat = document.getElementById("rpgChat");
-    const rpgEvents = document.getElementById("rpgEvents");
-    const rpgPrevBtn = document.getElementById("rpgPrevBtn");
-    const rpgNextBtn = document.getElementById("rpgNextBtn");
-    const fireworkCaption = document.getElementById("fireworkCaption");
-    const windowCurtain = document.getElementById("windowCurtain");
-    const bedroomUI = document.getElementById("bedroomUI");
-    const slamWakeBtn = document.getElementById("slamWakeBtn");
+    const hudDots = document.getElementById("hudDots");
+    const coverScreen = document.getElementById("coverScreen");
+    const flipPromptBtn = document.getElementById("flipPromptBtn");
+    const storySheet = document.getElementById("storySheet");
+    const sheetTitle = document.getElementById("sheetTitle");
+    const sheetBadge = document.getElementById("sheetBadge");
+    const evDate = document.getElementById("evDate");
+    const evPager = document.getElementById("evPager");
+    const evCounter = document.getElementById("evCounter");
+    const evHeading = document.getElementById("evHeading");
+    const evBody = document.getElementById("evBody");
+    const evDialogue = document.getElementById("evDialogue");
+    const cardDots = document.getElementById("cardDots");
+    const cardPrevBtn = document.getElementById("cardPrevBtn");
+    const cardNextBtn = document.getElementById("cardNextBtn");
+    const prevMonthBtn = document.getElementById("prevMonthBtn");
+    const nextMonthBtn = document.getElementById("nextMonthBtn");
+    const eventCardBox = document.getElementById("eventCardBox");
+
+    const fwBanner = document.getElementById("fwBanner");
+    const windowShutters = document.getElementById("windowShutters");
+    const bedroomLayer = document.getElementById("bedroomLayer");
+    const slamBtn = document.getElementById("slamBtn");
 
     function renderHUD() {
-      if (st.phase === "bedroom") {
-        hudMonthText.textContent = "青 Home 卧室";
-      } else if (st.phase === "fireworks") {
-        hudMonthText.textContent = "2026 岁末";
-      } else {
-        hudMonthText.textContent = `${st.monthIdx + 1} 月 / 12 月`;
-      }
-      progressDots.innerHTML = GAME_CONFIG.months
+      if (st.phase === "bedroom") hudMonthText.textContent = "青 Home 卧室";
+      else if (st.phase === "fireworks") hudMonthText.textContent = "2026 岁末";
+      else hudMonthText.textContent = `${st.monthIdx + 1} 月 / 12 月`;
+
+      hudDots.innerHTML = GAME_CONFIG.months
         .map((_, i) => {
-          const cls = st.phase === "bedroom" || i < st.monthIdx ? "p-dot done" : i === st.monthIdx ? "p-dot now" : "p-dot";
+          const cls = st.phase === "bedroom" || i < st.monthIdx ? "h-dot done" : i === st.monthIdx ? "h-dot now" : "h-dot";
           return `<span class="${cls}"></span>`;
         })
         .join("");
     }
 
-    function hideDialogAndPrompt() {
-      tapGiftBtn.classList.add("hidden");
-      rpgDialog.classList.remove("visible");
-      rpgDialog.classList.add("hidden");
+    function hideBottomUI() {
+      flipPromptBtn.classList.add("hidden");
+      storySheet.classList.remove("visible");
+      storySheet.classList.add("hidden");
     }
 
     function hopToMonth(idx) {
-      st.monthIdx = idx;
-      st.phase = "map_hop";
       const target = NODES[idx];
-      st.player.fromX = st.player.x;
-      st.player.fromY = st.player.y;
-      st.player.toX = target.x;
-      st.player.toY = target.y;
-      st.player.hopT = 0;
-      st.gift.openT = 0;
-      st.gift.partnerPopT = 0;
-      st.gift.clapSpark = 0;
+      st.player.facingLeft = target.wx < st.player.wx;
+      st.monthIdx = idx;
+      st.cardIdx = 0;
+      st.phase = "hop";
 
-      hideDialogAndPrompt();
+      st.player.fromX = st.player.wx;
+      st.player.fromY = st.player.wy;
+      st.player.toX = target.wx;
+      st.player.toY = target.wy;
+      st.player.hopT = 0;
+
+      st.tileAnim.openT = 0;
+      st.tileAnim.partnerPopT = 0;
+      st.tileAnim.clapSpark = 0;
+      st.tileAnim.pressBounce = 0;
+
+      hideBottomUI();
       renderHUD();
       sfx.hop();
     }
 
-    function onArriveAtMonth() {
+    function onLandOnTile() {
       const m = GAME_CONFIG.months[st.monthIdx];
+      st.tileAnim.pressBounce = 9; // Spring dip on landing!
+      st.phase = "tile_wait";
+      flipPromptBtn.textContent = m.mode === "sleep" ? `踩开 ${m.month} 月休眠格` : `踩开 ${m.month} 月机关格！`;
+      flipPromptBtn.classList.remove("hidden");
+    }
+
+    function openCurrentTile() {
+      if (st.phase !== "tile_wait") return;
+      const m = GAME_CONFIG.months[st.monthIdx];
+      const n = NODES[st.monthIdx];
+      flipPromptBtn.classList.add("hidden");
+      st.tileAnim.pressBounce = 7;
+
       if (m.mode === "work") {
-        st.phase = "map_gift_wait";
-        tapGiftBtn.innerHTML = `<span>拆开 ${m.month} 月礼物盒！</span>`;
-        tapGiftBtn.classList.remove("hidden");
+        st.phase = "tile_open";
+        sfx.flip();
+        spawnBurst(n.wx, n.wy - 10, [m.tileColor, "#f7d574", "#fcf9f2", "#22604c"], 22, true);
+        setTimeout(() => showStorySheet(m), 320);
       } else {
-        st.phase = "map_sleep";
+        st.phase = "tile_sleep";
         sfx.sleep();
-        openRpgDialog(m);
+        spawnBurst(n.wx, n.wy - 8, ["#a7c4e5", "#fcf9f2", "#f5d784"], 14, true);
+        setTimeout(() => showStorySheet(m), 300);
       }
     }
 
-    function tearOpenGiftBox() {
-      if (st.phase !== "map_gift_wait") return;
+    function renderEventCard() {
       const m = GAME_CONFIG.months[st.monthIdx];
-      const curNode = NODES[st.monthIdx];
-      st.phase = "map_gift_open";
-      tapGiftBtn.classList.add("hidden");
-      sfx.unwrap();
-      spawnConfetti(curNode.x + 14, curNode.y - 12, [m.giftColor, m.ribbonColor, "#fcf8ef", "#24614d"], 20, true);
-      setTimeout(() => openRpgDialog(m), 380);
-    }
+      const cards = m.cards;
+      const c = cards[st.cardIdx];
 
-    function openRpgDialog(m) {
-      rpgTitle.textContent = m.title;
-      if (m.mode === "work") {
-        rpgBadge.textContent = `击掌：${m.partner.name}`;
-        rpgBadge.className = "rpg-badge work";
-        rpgChat.innerHTML = `
-          <div class="chat-line"><strong>青峰：</strong>${m.dialog.qf}</div>
-          <div class="chat-line partner"><strong>${m.partner.name}：</strong>${m.dialog.partner}</div>
+      evDate.textContent = c.date;
+      evHeading.textContent = c.heading;
+      evBody.textContent = c.body;
+
+      if (c.dialogue) {
+        evDialogue.innerHTML = `
+          <div><strong class="qf">青峰：</strong>${c.dialogue.qf}</div>
+          <div><strong class="pt">${c.dialogue.partnerName}：</strong>${c.dialogue.partner}</div>
         `;
+        evDialogue.classList.remove("hidden");
+      } else if (c.sleepLine) {
+        evDialogue.innerHTML = `<div><strong class="sl">被窝梦话：</strong>${c.sleepLine}</div>`;
+        evDialogue.classList.remove("hidden");
       } else {
-        rpgBadge.textContent = "休眠睡觉月";
-        rpgBadge.className = "rpg-badge sleep";
-        rpgChat.innerHTML = `
-          <div class="chat-line sleep"><strong>被窝梦话：</strong>${m.sleepLine}</div>
-        `;
+        evDialogue.classList.add("hidden");
       }
 
-      rpgEvents.innerHTML = m.events.map((ev) => `<li>${ev}</li>`).join("");
-      rpgPrevBtn.disabled = st.monthIdx === 0;
-      rpgNextBtn.textContent = st.monthIdx === 11 ? "和 2026 说再见 →" : `跳去 ${m.month + 1} 月 →`;
-
-      rpgDialog.classList.remove("hidden");
-      requestAnimationFrame(() => rpgDialog.classList.add("visible"));
+      if (cards.length > 1) {
+        evPager.classList.remove("hidden");
+        evCounter.textContent = `${st.cardIdx + 1} / ${cards.length}`;
+        cardPrevBtn.disabled = st.cardIdx === 0;
+        cardNextBtn.disabled = st.cardIdx === cards.length - 1;
+        cardDots.classList.remove("hidden");
+        cardDots.innerHTML = cards
+          .map((_, i) => `<button type="button" class="c-dot ${i === st.cardIdx ? "active" : ""}" data-cidx="${i}" aria-label="第${i + 1}张"></button>`)
+          .join("");
+      } else {
+        evPager.classList.add("hidden");
+        cardDots.classList.add("hidden");
+      }
     }
 
-    // Cinematic Transition: Fake Fireworks -> Window Shutters Swing Open -> Morning Bedroom
-    function triggerEndTransition() {
-      hideDialogAndPrompt();
+    function showStorySheet(m) {
+      st.cardIdx = 0;
+      sheetTitle.textContent = m.title;
+      if (m.mode === "work") {
+        sheetBadge.textContent = `击掌：${m.partner.name}`;
+        sheetBadge.className = "sheet-badge work";
+      } else {
+        sheetBadge.textContent = "休眠睡觉月";
+        sheetBadge.className = "sheet-badge sleep";
+      }
+      prevMonthBtn.disabled = st.monthIdx === 0;
+      nextMonthBtn.textContent = st.monthIdx === 11 ? "和 2026 说再见 →" : `跳去 ${m.month + 1} 月 →`;
+
+      renderEventCard();
+      storySheet.classList.remove("hidden");
+      requestAnimationFrame(() => storySheet.classList.add("visible"));
+    }
+
+    function triggerFinaleTransition() {
+      hideBottomUI();
       st.phase = "fireworks";
       renderHUD();
-      fireworkCaption.classList.add("show");
+      fwBanner.classList.add("show");
 
-      // After 2.5s of fake fireworks, close wooden shutters & swing them open into the sunlit bedroom!
       setTimeout(() => {
         if (st.phase !== "fireworks") return;
-        fireworkCaption.classList.remove("show");
-        windowCurtain.classList.add("active");
-        windowCurtain.classList.remove("open");
+        fwBanner.classList.remove("show");
+        windowShutters.classList.add("active");
+        windowShutters.classList.remove("open");
 
         setTimeout(() => {
           st.phase = "bedroom";
           renderHUD();
-          updateBedroomStats();
-          windowCurtain.classList.add("open");
-          bedroomUI.classList.remove("hidden");
-          requestAnimationFrame(() => bedroomUI.classList.add("show"));
+          updateSyncUI();
+          windowShutters.classList.add("open");
+          bedroomLayer.classList.remove("hidden");
+          requestAnimationFrame(() => bedroomLayer.classList.add("show"));
           sfx.slam();
-          st.bedroom.alarmRing = 26;
-          st.bedroom.bedShake = 18;
+          st.bedroom.alarmRing = 28;
+          st.bedroom.bedShake = 20;
 
-          setTimeout(() => {
-            windowCurtain.classList.remove("active");
-          }, 1000);
+          setTimeout(() => windowShutters.classList.remove("active"), 1000);
         }, 420);
-      }, 2400);
+      }, 2300);
     }
 
-    function updateBedroomStats() {
+    function updateSyncUI() {
       const total = Math.max(1, st.votes.wake + st.votes.tuck);
       const wp = Math.round((st.votes.wake / total) * 100);
       document.getElementById("wakeNum").textContent = st.votes.wake;
       document.getElementById("tuckNum").textContent = st.votes.tuck;
-      document.getElementById("ratioWake").style.width = `${wp}%`;
-      document.getElementById("ratioTuck").style.width = `${100 - wp}%`;
-      document.getElementById("apiHint").textContent =
-        `你已互动 ${st.votes.myCount} 次 · ${GAME_CONFIG.counterApi.enabled ? "全网实时统计中" : "已预留全网统计与自绘素材替换接口"}`;
+      document.getElementById("barWake").style.width = `${wp}%`;
+      document.getElementById("barTuck").style.width = `${100 - wp}%`;
+      document.getElementById("syncStatus").textContent =
+        `你已互动 ${st.votes.myCount} 次 · ${st.votes.cloudSynced ? "全网实时同步中" : "本地计数（待接入全网同步接口）"}`;
     }
 
     function voteBedroom(kind) {
       st.votes[kind]++;
       st.votes.myCount++;
       try {
-        localStorage.setItem("wqf_2026_slam_votes", JSON.stringify(st.votes));
+        localStorage.setItem("wqf_2026_hd2d_votes", JSON.stringify(st.votes));
       } catch (e) {}
       syncCloud(kind);
-      updateBedroomStats();
+      updateSyncUI();
 
-      const speech = document.getElementById("bedroomSpeech");
+      const q = document.getElementById("bedQuote");
       if (kind === "wake") {
-        slamWakeBtn.classList.add("slammed");
-        setTimeout(() => slamWakeBtn.classList.remove("slammed"), 110);
-        st.bedroom.bedShake = 22;
-        st.bedroom.alarmRing = 28;
-        st.bedroom.screenShake = 10;
-        spawnConfetti(148, 162, ["#cf4e3c", "#f5c24c", "#fff5d6"], 14, false);
+        slamBtn.classList.add("pressed");
+        setTimeout(() => slamBtn.classList.remove("pressed"), 110);
+        st.bedroom.bedShake = 24;
+        st.bedroom.alarmRing = 30;
+        st.bedroom.screenShake = 12;
+        spawnBurst(W / 2 + 115, H * 0.62 - 74, ["#cf4c3a", "#f5c24c", "#fff6d9"], 16, false);
         sfx.slam();
-        speech.textContent = GAME_CONFIG.wakeReplies[Math.floor(Math.random() * GAME_CONFIG.wakeReplies.length)];
+        q.textContent = GAME_CONFIG.wakeReplies[Math.floor(Math.random() * GAME_CONFIG.wakeReplies.length)];
       } else {
         st.bedroom.tuckLevel = Math.min(6, st.bedroom.tuckLevel + 1);
         st.bedroom.hearts = 30;
-        spawnConfetti(82, 175, ["#7ea6d6", "#deede7", "#f28c7d"], 10, false);
+        spawnBurst(W / 2 - 20, H * 0.62 - 44, ["#7ea6d6", "#e0efe9", "#f28c7d"], 12, false);
         sfx.tuck();
-        speech.textContent = GAME_CONFIG.tuckReplies[Math.floor(Math.random() * GAME_CONFIG.tuckReplies.length)];
+        q.textContent = GAME_CONFIG.tuckReplies[Math.floor(Math.random() * GAME_CONFIG.tuckReplies.length)];
       }
     }
 
-    // Bindings
+    // Touch swipe for multi-event cards!
+    let touchStartX = 0;
+    eventCardBox.addEventListener("touchstart", (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
+    eventCardBox.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const cards = GAME_CONFIG.months[st.monthIdx].cards;
+      if (dx < -36 && st.cardIdx < cards.length - 1) { st.cardIdx++; renderEventCard(); }
+      else if (dx > 36 && st.cardIdx > 0) { st.cardIdx--; renderEventCard(); }
+    }, { passive: true });
+
+    // Button bindings
     document.getElementById("startBtn").addEventListener("click", () => {
-      titleOverlay.classList.add("fade-out");
+      coverScreen.classList.add("away");
       hopToMonth(0);
     });
 
-    tapGiftBtn.addEventListener("click", tearOpenGiftBox);
+    flipPromptBtn.addEventListener("click", openCurrentTile);
+    canvas.addEventListener("click", () => { if (st.phase === "tile_wait") openCurrentTile(); });
 
-    // Also allow tapping directly on canvas when waiting to open gift box!
-    canvas.addEventListener("click", () => {
-      if (st.phase === "map_gift_wait") tearOpenGiftBox();
+    cardPrevBtn.addEventListener("click", () => { if (st.cardIdx > 0) { st.cardIdx--; renderEventCard(); } });
+    cardNextBtn.addEventListener("click", () => {
+      const len = GAME_CONFIG.months[st.monthIdx].cards.length;
+      if (st.cardIdx < len - 1) { st.cardIdx++; renderEventCard(); }
+    });
+    cardDots.addEventListener("click", (e) => {
+      const d = e.target.closest("[data-cidx]");
+      if (d) { st.cardIdx = Number(d.dataset.cidx); renderEventCard(); }
     });
 
-    rpgPrevBtn.addEventListener("click", () => {
-      if (st.monthIdx > 0) hopToMonth(st.monthIdx - 1);
-    });
-
-    rpgNextBtn.addEventListener("click", () => {
-      if (st.monthIdx === 11) triggerEndTransition();
+    prevMonthBtn.addEventListener("click", () => { if (st.monthIdx > 0) hopToMonth(st.monthIdx - 1); });
+    nextMonthBtn.addEventListener("click", () => {
+      if (st.monthIdx === 11) triggerFinaleTransition();
       else hopToMonth(st.monthIdx + 1);
     });
 
-    document.getElementById("skipFinaleBtn").addEventListener("click", () => {
-      titleOverlay.classList.add("fade-out");
-      hideDialogAndPrompt();
-      triggerEndTransition();
+    document.getElementById("skipBtn").addEventListener("click", () => {
+      coverScreen.classList.add("away");
+      hideBottomUI();
+      triggerFinaleTransition();
     });
 
     document.getElementById("soundBtn").addEventListener("click", (e) => {
@@ -1608,20 +2067,20 @@
       e.currentTarget.textContent = soundOn ? "音效 开" : "音效 关";
     });
 
-    slamWakeBtn.addEventListener("click", () => voteBedroom("wake"));
-    document.getElementById("softTuckBtn").addEventListener("click", () => voteBedroom("tuck"));
+    slamBtn.addEventListener("click", () => voteBedroom("wake"));
+    document.getElementById("tuckBtn").addEventListener("click", () => voteBedroom("tuck"));
 
-    document.getElementById("replayAllBtn").addEventListener("click", () => {
-      bedroomUI.classList.remove("show");
-      bedroomUI.classList.add("hidden");
-      st.player.x = NODES[0].x;
-      st.player.y = NODES[0].y;
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      bedroomLayer.classList.remove("show");
+      bedroomLayer.classList.add("hidden");
+      st.player.wx = NODES[0].wx;
+      st.player.wy = NODES[0].wy;
       hopToMonth(0);
     });
 
     renderHUD();
     syncCloud();
-    requestAnimationFrame(mainLoop);
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
