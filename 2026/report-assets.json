@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "replacements": {
+    "counter.apiBase": "https://api.newbeginning574.top/api/v1"
+  }
+}
