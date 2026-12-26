@@ -524,73 +524,94 @@
       ctx.restore();
     }
 
-    // Draw 2.5D Thick Stepping Tile with Trapdoor Flip-Open Animation!
+    // Draw 2.5D Stepping Tile with 4-Shard Blooming Unfold Animation!
     function draw25DTile(sx, sy, node, isCurrent, isPast, openT, pressDip) {
       const m = node.data;
       const w = 78;
       const h = 42;
       const depth = 13;
       const y = sy + pressDip;
+      const easeOpen = 1 - Math.pow(1 - Math.min(1, openT), 3);
 
       ctx.save();
       ctx.translate(sx, y);
 
       // Soft drop shadow beneath floating tile
-      ctx.fillStyle = "rgba(25, 38, 32, 0.18)";
-      roundRect(-w / 2 + 2, -h / 2 + depth + 4, w - 4, h, 14);
+      ctx.fillStyle = "rgba(25, 38, 32, 0.16)";
+      roundRect(-w / 2 + 2 - easeOpen * 6, -h / 2 + depth + 4, w - 4 + easeOpen * 12, h, 16);
       ctx.fill();
 
-      // 2.5D Extruded Side Thickness
-      ctx.fillStyle = isCurrent ? m.tileSide : isPast ? "#7ca38f" : "#bfb49f";
-      roundRect(-w / 2, -h / 2 + depth, w, h, 13);
-      ctx.fill();
-      ctx.strokeStyle = "#24302a";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Inner recessed chamber (visible when tile lid flips open!)
-      ctx.fillStyle = m.mode === "sleep" ? "#2e4661" : "#fff4d9";
-      roundRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 10);
-      ctx.fill();
-
-      // Glowing light beam when work tile flips open
-      if (openT > 0.1 && m.mode === "work") {
-        const beamGrad = ctx.createLinearGradient(0, -10, 0, -95);
-        beamGrad.addColorStop(0, `rgba(255, 224, 138, ${0.42 * openT})`);
-        beamGrad.addColorStop(1, "rgba(255, 224, 138, 0)");
-        ctx.fillStyle = beamGrad;
+      // Base glowing stage (replaces dark pit: warm sunlight halo for work, dreamy moonlight mist for sleep)
+      if (openT > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, easeOpen * 1.15);
+        const stageR = 46 + easeOpen * 14;
+        const glow = ctx.createRadialGradient(0, 2, 6, 0, 2, stageR);
+        if (m.mode === "sleep") {
+          glow.addColorStop(0, "rgba(232, 243, 255, 0.92)");
+          glow.addColorStop(0.58, "rgba(176, 206, 238, 0.52)");
+          glow.addColorStop(1, "rgba(176, 206, 238, 0)");
+        } else {
+          glow.addColorStop(0, "rgba(255, 248, 224, 0.95)");
+          glow.addColorStop(0.58, "rgba(247, 213, 116, 0.48)");
+          glow.addColorStop(1, "rgba(247, 213, 116, 0)");
+        }
+        ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.moveTo(-26, 0);
-        ctx.lineTo(26, 0);
-        ctx.lineTo(44, -95);
-        ctx.lineTo(-44, -95);
-        ctx.closePath();
+        ctx.ellipse(0, 2, stageR, stageR * 0.56, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // Soft floating stage platform (rounded pillow-like disc, never a dark box)
+        ctx.fillStyle = m.mode === "sleep" ? "#e6f0fc" : "#fff7e2";
+        ctx.strokeStyle = m.mode === "sleep" ? "rgba(110, 146, 189, 0.65)" : "rgba(217, 139, 36, 0.6)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 38 + easeOpen * 6, 21 + easeOpen * 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rising golden light rays for work months
+        if (m.mode === "work") {
+          const beamGrad = ctx.createLinearGradient(0, 0, 0, -92);
+          beamGrad.addColorStop(0, `rgba(255, 228, 148, ${(0.36 * easeOpen).toFixed(2)})`);
+          beamGrad.addColorStop(1, "rgba(255, 228, 148, 0)");
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(-26, 2);
+          ctx.lineTo(26, 2);
+          ctx.lineTo(44, -92);
+          ctx.lineTo(-44, -92);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
-      // Hinged Top Lid of the Tile (flips open upward around top edge -h/2!)
-      const lidScaleY = Math.max(0.08, 1 - openT * 0.92);
-      ctx.save();
-      ctx.translate(0, -h / 2);
-      ctx.scale(1, lidScaleY);
-      ctx.translate(0, h / 2);
+      // Closed 2.5D Tile Body (fades smoothly into shards as openT grows)
+      if (openT < 0.25) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - openT * 4);
+        // 2.5D Extruded Side Thickness
+        ctx.fillStyle = isCurrent ? m.tileSide : isPast ? "#7ca38f" : "#bfb49f";
+        roundRect(-w / 2, -h / 2 + depth, w, h, 13);
+        ctx.fill();
+        ctx.strokeStyle = "#24302a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-      ctx.fillStyle = isCurrent
-        ? (m.mode === "sleep" ? "#d5e4f5" : "#fcf4e1")
-        : isPast ? "#dfeee6" : "#faf5ea";
-      roundRect(-w / 2, -h / 2, w, h, 13);
-      ctx.fill();
+        // Top face
+        ctx.fillStyle = isCurrent
+          ? (m.mode === "sleep" ? "#d5e4f5" : "#fcf4e1")
+          : isPast ? "#dfeee6" : "#faf5ea";
+        roundRect(-w / 2, -h / 2, w, h, 13);
+        ctx.fill();
+        ctx.strokeStyle = isCurrent ? m.tileColor : "#24302a";
+        ctx.lineWidth = isCurrent ? 2.5 : 1.8;
+        ctx.stroke();
 
-      // Colored accent rim on top face
-      ctx.strokeStyle = isCurrent ? m.tileColor : "#24302a";
-      ctx.lineWidth = isCurrent ? 2.5 : 1.8;
-      ctx.stroke();
+        paintImage("tile." + m.mode, -w / 2, -h / 2, w, h);
 
-      paintImage("tile." + m.mode, -w / 2, -h / 2, w, h);
-
-      // Crisp Month Label on closed lid
-      if (openT < 0.55) {
-        ctx.globalAlpha = Math.max(0, 1 - openT * 2);
+        // Crisp Month Label on closed tile
         ctx.fillStyle = isCurrent ? m.tileSide : "#24302a";
         ctx.font = "700 14px -apple-system, BlinkMacSystemFont, sans-serif";
         ctx.textAlign = "center";
@@ -599,13 +620,57 @@
         ctx.fillStyle = "#707e77";
         ctx.font = "600 10px -apple-system, BlinkMacSystemFont, sans-serif";
         ctx.fillText(m.mode === "sleep" ? "休眠格" : "机关格", 0, 12);
-        ctx.globalAlpha = 1;
+        ctx.restore();
       }
-      ctx.restore();
 
-      // If sleep tile is flipped open, render cozy mini bed right on the tile!
-      if (m.mode === "sleep" && openT > 0.45) {
-        ctx.globalAlpha = Math.min(1, (openT - 0.45) * 2.2);
+      // 4-Shard Origami / Petal Unfold Effect when tile opens!
+      if (openT > 0.02) {
+        const shards = [
+          // [dx, dy, rot, pts (relative to center)]
+          { dx: -26, dy: -16, rot: -0.42, pts: [[-w / 2, -h / 2], [2, -h / 2], [-4, 0], [-w / 2, 2]] },
+          { dx: 26, dy: -15, rot: 0.38, pts: [[2, -h / 2], [w / 2, -h / 2], [w / 2, 2], [-4, 0]] },
+          { dx: -24, dy: 16, rot: 0.34, pts: [[-w / 2, 2], [-4, 0], [4, h / 2], [-w / 2, h / 2]] },
+          { dx: 25, dy: 15, rot: -0.36, pts: [[-4, 0], [w / 2, 2], [w / 2, h / 2], [4, h / 2]] }
+        ];
+        const shardFill = m.mode === "sleep" ? "#dbe9fa" : "#fdf5e4";
+        const shardEdge = isCurrent ? m.tileColor : "#466357";
+        const floatBob = Math.sin(st.tick * 0.07) * 2.2;
+
+        shards.forEach((sh, i) => {
+          ctx.save();
+          const spread = easeOpen;
+          const fadeOut = Math.max(0.28, 1 - spread * 0.58);
+          const scale = 1 - spread * 0.34;
+          const bob = (i % 2 === 0 ? 1 : -1) * floatBob * spread;
+          ctx.translate(sh.dx * spread, sh.dy * spread + bob);
+          ctx.rotate(sh.rot * spread);
+          ctx.scale(scale, scale);
+          ctx.globalAlpha = fadeOut;
+
+          // Subtle 3D thickness under each shard
+          ctx.fillStyle = isCurrent ? m.tileSide : "#88a898";
+          ctx.beginPath();
+          sh.pts.forEach(([px, py], idx) => idx === 0 ? ctx.moveTo(px, py + 4) : ctx.lineTo(px, py + 4));
+          ctx.closePath();
+          ctx.fill();
+
+          // Shard top face
+          ctx.fillStyle = shardFill;
+          ctx.strokeStyle = shardEdge;
+          ctx.lineWidth = 1.6;
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          sh.pts.forEach(([px, py], idx) => idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // If sleep tile is unfolded, render Qingfeng napping on a fluffy cloud cushion!
+      if (m.mode === "sleep" && openT > 0.35) {
+        ctx.globalAlpha = Math.min(1, (openT - 0.35) * 1.9);
         drawMiniBedOnTile(0, 2, st.tick);
         ctx.globalAlpha = 1;
       }
@@ -616,34 +681,76 @@
     function drawMiniBedOnTile(cx, cy, tick) {
       if (paintImage("scene.miniBed", cx - 32, cy - 20, 64, 35)) return;
       ctx.save();
-      ctx.translate(cx, cy);
-      // Wood frame
-      ctx.fillStyle = "#7a583b";
-      roundRect(-30, -10, 60, 22, 6); ctx.fill();
-      // White pillow
+      const bob = Math.sin(tick * 0.06) * 2.2;
+      ctx.translate(cx, cy + bob);
+
+      // Soft puffy cloud cushion (organic rounded cloud circles, zero box/coffin feel!)
       ctx.fillStyle = "#ffffff";
-      roundRect(-26, -8, 18, 15, 5); ctx.fill();
-      // Qingfeng head resting on pillow
+      ctx.strokeStyle = "#8cb0d9";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(-20, 2, 11, 0, Math.PI * 2);
+      ctx.arc(-7, -3, 14, 0, Math.PI * 2);
+      ctx.arc(9, -2, 14, 0, Math.PI * 2);
+      ctx.arc(22, 2, 11, 0, Math.PI * 2);
+      ctx.arc(2, 6, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Clean inner cloud fill to hide internal strokes
+      ctx.fillStyle = "#f7fbff";
+      ctx.beginPath();
+      ctx.ellipse(1, 1, 26, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm yellow star pillow behind head
+      ctx.fillStyle = "#fce49b";
+      ctx.beginPath();
+      ctx.arc(-14, -7, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Qingfeng curled up cozily on the cloud cushion
       ctx.fillStyle = "#fce2c8";
-      ctx.beginPath(); ctx.arc(-16, -2, 8.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-10, -8, 8.8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = QF_PAL.hair;
-      ctx.beginPath(); ctx.arc(-18, -4, 8.8, Math.PI * 0.7, Math.PI * 1.9); ctx.fill();
-      // Closed peaceful eyes
-      ctx.strokeStyle = "#1d2622"; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(-16, -1); ctx.lineTo(-12.5, -1); ctx.stroke();
-      // Fluffy pine-green quilt
+      ctx.beginPath(); ctx.arc(-12, -10, 9.2, Math.PI * 0.72, Math.PI * 1.95); ctx.fill();
+      // Happy closed sleeping eyes + rosy cheek
+      ctx.strokeStyle = "#1d2622"; ctx.lineWidth = 1.5; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(-8.5, -7.5, 2.3, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(235, 130, 118, 0.55)";
+      ctx.beginPath(); ctx.ellipse(-13, -5, 2.2, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Round puffy pine-green blanket draped over curled body
       ctx.fillStyle = "#22604c";
-      roundRect(-6, -10, 34, 21, 6); ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(8, -4, 15, 10, -0.1, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#dff0e8";
-      roundRect(-6, -10, 7, 21, 3); ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-3, -5, 4.2, 8.5, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      // Little gold dots on blanket
+      ctx.fillStyle = "#f5d784";
+      ctx.beginPath();
+      ctx.arc(8, -6, 1.8, 0, Math.PI * 2);
+      ctx.arc(15, -2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny glowing crescent moon floating beside the cloud
+      ctx.fillStyle = "#f9dc7a";
+      ctx.beginPath();
+      ctx.arc(25, -20, 5.5, 0.3, Math.PI * 1.7);
+      ctx.arc(27, -21, 4.2, Math.PI * 1.65, 0.35, true);
+      ctx.fill();
 
       // Floating crisp Zzz
       const p = (tick % 90) / 90;
       ctx.fillStyle = "#e8f1fc";
-      ctx.font = "700 13px ui-monospace, monospace";
-      ctx.fillText("z", -8, -16 - p * 18);
-      ctx.font = "700 16px ui-monospace, monospace";
-      ctx.fillText("Z", 3, -24 - ((p + 0.35) % 1) * 20);
+      ctx.font = "700 12px ui-monospace, monospace";
+      ctx.fillText("z", -14, -22 - p * 16);
+      ctx.font = "700 15px ui-monospace, monospace";
+      ctx.fillText("Z", -3, -28 - ((p + 0.35) % 1) * 18);
       ctx.restore();
     }
 
