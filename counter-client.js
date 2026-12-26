@@ -1,8 +1,8 @@
 (function (window, document) {
   'use strict';
 
-  const batchInterval = 60_000;
-  const pollInterval = 15_000;
+  const batchInterval = 3_000;
+  const pollInterval = 8_000;
   const batchLimit = 500;
   const requestLimit = 4;
   const recoveryGrace = 30_000;
