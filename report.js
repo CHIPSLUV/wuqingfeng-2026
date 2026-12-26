@@ -573,53 +573,180 @@
       const sx = (wx) => W / 2 + (wx - st.camX);
       const sy = (wy) => H * 0.44 + (wy - st.camY);
 
-      // Soft hill silhouettes in background
-      ctx.fillStyle = isNight ? "rgba(25, 38, 54, 0.28)" : "rgba(255, 255, 255, 0.25)";
+      // Layer 1 (0.25x Parallax): Distant hills, drifting clouds & winter/night constellations
+      const parX = -st.camX * 0.25;
+      const parY = -st.camY * 0.22;
+      if (isNight || curNode.data.season === "winter") {
+        // Star constellation lines
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 240, 195, 0.22)";
+        ctx.lineWidth = 1;
+        const stars = [[48, 72], [96, 54], [148, 86], [220, 62], [288, 92], [336, 58]];
+        ctx.beginPath();
+        stars.forEach(([x, y], i) => {
+          const rx = ((x + parX * 0.3) % W + W) % W;
+          if (i === 0) ctx.moveTo(rx, y); else ctx.lineTo(rx, y);
+        });
+        ctx.stroke();
+        stars.forEach(([x, y], i) => {
+          const rx = ((x + parX * 0.3) % W + W) % W;
+          const tw = 0.55 + 0.45 * Math.sin(st.tick * 0.06 + i * 1.3);
+          ctx.fillStyle = `rgba(255, 244, 208, ${tw.toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(rx, y, 2, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      } else {
+        // Gentle parallax clouds
+        ctx.fillStyle = "rgba(255, 255, 255, 0.36)";
+        const c1 = ((st.tick * 0.18 + parX) % (W + 120) + (W + 120)) % (W + 120) - 60;
+        const c2 = ((st.tick * 0.11 + 190 + parX) % (W + 120) + (W + 120)) % (W + 120) - 60;
+        ctx.beginPath(); ctx.ellipse(c1, 84, 44, 14, 0, 0, Math.PI * 2); ctx.ellipse(c1 + 22, 78, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(c2, 132, 38, 12, 0, 0, Math.PI * 2); ctx.ellipse(c2 - 18, 126, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Soft rolling hills (0.25x parallax)
+      ctx.fillStyle = isNight ? "rgba(25, 38, 54, 0.3)" : "rgba(255, 255, 255, 0.26)";
       ctx.beginPath();
-      ctx.ellipse(W * 0.2, H * 0.25, 160, 70, 0, 0, Math.PI * 2);
-      ctx.ellipse(W * 0.85, H * 0.32, 180, 80, 0, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.22 + parX * 0.35, H * 0.28 + (parY % 60) * 0.2, 170, 68, 0, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.84 + parX * 0.25, H * 0.35 + (parY % 60) * 0.15, 185, 76, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Autumn soaring birds silhouette (echoing〈忘飞的鸽〉)
+      if (!isNight && curNode.data.season === "autumn") {
+        ctx.save();
+        ctx.strokeStyle = "rgba(110, 74, 38, 0.48)";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        for (let b = 0; b < 3; b++) {
+          const bx = ((st.tick * 0.65 + b * 48) % (W + 80)) - 40;
+          const by = 92 + b * 16 + Math.sin(st.tick * 0.08 + b) * 5;
+          const flap = Math.sin(st.tick * 0.2 + b * 1.5) * 3.5;
+          ctx.beginPath();
+          ctx.moveTo(bx - 7, by + flap);
+          ctx.quadraticCurveTo(bx - 3, by - 3, bx, by);
+          ctx.quadraticCurveTo(bx + 3, by - 3, bx + 7, by + flap);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       const coverArt = !coverScreen.classList.contains("away")
         && paintImage("cover.background", 0, 0, W, H, "cover");
       if (coverArt) return;
       paintImage("map.background." + (isNight ? "night" : curNode.data.season), 0, 0, W, H, "cover");
 
-      // Continuous curving 2.5D stone bridge connecting all 12 months
+      // Helper: smooth curved musical-staff ribbon path between nodes
+      function traceRibbon(fromIdx, toIdx, yOffset = 0) {
+        ctx.beginPath();
+        for (let i = fromIdx; i <= toIdx; i++) {
+          const p = NODES[i];
+          const x = sx(p.wx), y = sy(p.wy) + yOffset;
+          if (i === fromIdx) {
+            ctx.moveTo(x, y);
+          } else {
+            const prev = NODES[i - 1];
+            const px0 = sx(prev.wx), py0 = sy(prev.wy) + yOffset;
+            const midY = (py0 + y) / 2;
+            ctx.bezierCurveTo(px0, midY, x, midY, x, y);
+          }
+        }
+      }
+
+      // Layer 2: Flowing Musical Staff Ribbon Road (Soft base + 5 staff lines + lit-up visited melody!)
       ctx.save();
-      ctx.strokeStyle = isNight ? "rgba(232, 240, 248, 0.35)" : sea.path;
-      ctx.lineWidth = 22;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.beginPath();
-      NODES.forEach((n, idx) => {
-        const x = sx(n.wx), y = sy(n.wy);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
+      // Full soft ribbon base
+      traceRibbon(0, NODES.length - 1, 0);
+      ctx.strokeStyle = isNight ? "rgba(225, 236, 248, 0.22)" : sea.path;
+      ctx.lineWidth = 28;
       ctx.stroke();
 
-      // Dashed footpath centerpiece
-      ctx.strokeStyle = isNight ? "rgba(255, 255, 255, 0.3)" : "rgba(34, 96, 76, 0.26)";
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([7, 7]);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // 5 delicate musical staff lines along the full path
+      [-8, -4, 0, 4, 8].forEach((off) => {
+        traceRibbon(0, NODES.length - 1, off);
+        ctx.strokeStyle = isNight ? "rgba(255, 255, 255, 0.16)" : "rgba(34, 96, 76, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // Lit-up golden/pine progress melody for months already walked!
+      if (st.monthIdx > 0) {
+        traceRibbon(0, st.monthIdx, 0);
+        ctx.strokeStyle = isNight ? "rgba(245, 215, 132, 0.55)" : "rgba(34, 96, 76, 0.34)";
+        ctx.lineWidth = 14;
+        ctx.stroke();
+
+        [-4, 0, 4].forEach((off) => {
+          traceRibbon(0, st.monthIdx, off);
+          ctx.strokeStyle = isNight ? "rgba(255, 232, 160, 0.85)" : "rgba(217, 139, 36, 0.72)";
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        });
+      }
       ctx.restore();
 
-      // Decorative trees along the bends
-      NODES.forEach((n, idx) => {
-        const tx = sx(n.wx + (n.wx >= 0 ? 68 : -68));
-        const ty = sy(n.wy - 18);
-        if (ty < -60 || ty > H + 60) return;
-        ctx.fillStyle = "#75543a";
-        roundRect(tx - 4, ty - 6, 8, 18, 3); ctx.fill();
-        ctx.fillStyle = isNight ? "#2e4e4a" : sea.tree;
-        ctx.beginPath();
-        ctx.arc(tx, ty - 16, 16, 0, Math.PI * 2);
-        ctx.arc(tx - 10, ty - 10, 11, 0, Math.PI * 2);
-        ctx.arc(tx + 10, ty - 10, 11, 0, Math.PI * 2);
-        ctx.fill();
+      // Seasonal roadside landmarks (Spring blossoms & puddles / Summer Qing-shan bamboo / Autumn trees / Winter warm-lit houses)
+      NODES.forEach((n) => {
+        const side = n.wx >= 0 ? 74 : -74;
+        const tx = sx(n.wx + side);
+        const ty = sy(n.wy - 14);
+        if (ty < -80 || ty > H + 80) return;
+        const sType = n.data.season;
+        const sway = Math.sin(st.tick * 0.045 + n.index) * 3;
+
+        if (sType === "summer") {
+          // Swaying Hangzhou Qing-shan bamboo stalks
+          ctx.save();
+          [-7, 0, 7].forEach((bx, bi) => {
+            const h = 36 + (bi % 2) * 10;
+            ctx.strokeStyle = isNight ? "#2a4f46" : "#347a5b";
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(tx + bx, ty + 10);
+            ctx.quadraticCurveTo(tx + bx + sway * 0.5, ty - h * 0.5, tx + bx + sway, ty - h);
+            ctx.stroke();
+            // Bamboo leaves
+            ctx.fillStyle = isNight ? "#3a695d" : "#4ea17b";
+            ctx.beginPath();
+            ctx.ellipse(tx + bx + sway + 5, ty - h + 6, 6, 2.2, -0.4, 0, Math.PI * 2);
+            ctx.ellipse(tx + bx + sway - 4, ty - h + 14, 5.5, 2, 0.4, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        } else if (sType === "winter") {
+          // Warm-lit little house silhouette (echoing HK stage "houses" & Qing Home)
+          ctx.save();
+          ctx.fillStyle = "#324457";
+          roundRect(tx - 15, ty - 16, 30, 24, 3); ctx.fill();
+          ctx.fillStyle = "#263647";
+          ctx.beginPath(); ctx.moveTo(tx - 19, ty - 15); ctx.lineTo(tx, ty - 31); ctx.lineTo(tx + 19, ty - 15); ctx.closePath(); ctx.fill();
+          // Glowing warm amber windows
+          const glow = 0.82 + 0.18 * Math.sin(st.tick * 0.07 + n.index);
+          ctx.fillStyle = `rgba(255, 212, 118, ${glow.toFixed(2)})`;
+          roundRect(tx - 9, ty - 10, 7, 8, 1.5); ctx.fill();
+          roundRect(tx + 2, ty - 10, 7, 8, 1.5); ctx.fill();
+          ctx.restore();
+        } else {
+          // Spring blossom tree / Autumn golden tree
+          ctx.fillStyle = "#75543a";
+          roundRect(tx - 4, ty - 6, 8, 18, 3); ctx.fill();
+          ctx.fillStyle = isNight ? "#2e4e4a" : SEASONS[sType].tree;
+          ctx.beginPath();
+          ctx.arc(tx + sway * 0.4, ty - 16, 16, 0, Math.PI * 2);
+          ctx.arc(tx - 10 + sway * 0.3, ty - 10, 11, 0, Math.PI * 2);
+          ctx.arc(tx + 10 + sway * 0.3, ty - 10, 11, 0, Math.PI * 2);
+          ctx.fill();
+          if (sType === "spring") {
+            // Soft pink blossom buds + rain ripple puddle
+            ctx.fillStyle = "#f7c4c9";
+            ctx.beginPath(); ctx.arc(tx - 5, ty - 18, 2.5, 0, Math.PI * 2); ctx.arc(tx + 6, ty - 14, 2.2, 0, Math.PI * 2); ctx.fill();
+            const rp = ((st.tick + n.index * 20) % 60) / 60;
+            ctx.strokeStyle = `rgba(110, 165, 145, ${(1 - rp) * 0.45})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.ellipse(tx - side * 0.35, ty + 14, 4 + rp * 12, 2 + rp * 5, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
       });
 
       // Decay landing spring bounce
@@ -1342,7 +1469,26 @@
     });
 
     flipPromptBtn.addEventListener("click", openCurrentTile);
-    canvas.addEventListener("click", () => { if (st.phase === "tile_wait") openCurrentTile(); });
+    canvas.addEventListener("click", (e) => {
+      if (st.phase === "cover" || st.phase === "fireworks" || st.phase === "bedroom" || st.phase === "hop") return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      // Check if user tapped any visible stepping stone (current tile opens, visited tile jumps back!)
+      for (let i = 0; i < NODES.length; i++) {
+        const n = NODES[i];
+        const nx = W / 2 + (n.wx - st.camX);
+        const ny = H * 0.44 + (n.wy - st.camY);
+        if (Math.abs(clickX - nx) <= 44 && Math.abs(clickY - ny) <= 30) {
+          if (i === st.monthIdx && st.phase === "tile_wait") { openCurrentTile(); return; }
+          if (i < st.monthIdx || (i === st.monthIdx + 1 && (st.phase === "tile_open" || st.phase === "tile_sleep"))) {
+            hopToMonth(i);
+            return;
+          }
+        }
+      }
+      if (st.phase === "tile_wait") openCurrentTile();
+    });
 
     cardPrevBtn.addEventListener("click", () => { if (st.cardIdx > 0) { st.cardIdx--; renderEventCard(); } });
     cardNextBtn.addEventListener("click", () => {
