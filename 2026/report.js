@@ -218,11 +218,22 @@
     let counterState = null;
     const participantLine = document.getElementById("participantLine");
     const recentLine = document.getElementById("recentLine");
+    const displayProgressKey = "wqf_2026_display_progress_v1";
+    let savedDisplayProgress = null;
+    try {
+      const storageValue = localStorage.getItem(displayProgressKey);
+      const cookieValue = (document.cookie || "").split(";").map(part => part.trim())
+        .find(part => part.startsWith("wqf_2026_display_progress_v1="))?.slice("wqf_2026_display_progress_v1=".length);
+      const value = JSON.parse(storageValue || (cookieValue ? decodeURIComponent(cookieValue) : "null"));
+      if (value && ["wake", "tuck", "participants"].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0)) {
+        savedDisplayProgress = value;
+      }
+    } catch {}
     const liveDisplay = {
       ready: false,
-      wake: null,
-      tuck: null,
-      participants: null,
+      wake: savedDisplayProgress?.wake ?? null,
+      tuck: savedDisplayProgress?.tuck ?? null,
+      participants: savedDisplayProgress?.participants ?? null,
       shownWakeInt: null,
       shownTuckInt: null,
       serverWake: 0,
@@ -240,6 +251,21 @@
         || /(?:^|;\s*)wqf_2026_woke=1(?:;|$)/.test(document.cookie || "");
     } catch {}
 
+    function saveDisplayProgress() {
+      if (liveDisplay.wake === null || liveDisplay.tuck === null || liveDisplay.participants === null) return;
+      const value = JSON.stringify({
+        wake: Math.max(0, Math.floor(liveDisplay.wake)),
+        tuck: Math.max(0, Math.floor(liveDisplay.tuck)),
+        participants: Math.max(0, Math.floor(liveDisplay.participants)),
+      });
+      try { localStorage.setItem(displayProgressKey, value); } catch {}
+      try { document.cookie = "wqf_2026_display_progress_v1=" + encodeURIComponent(value) + "; Max-Age=31536000; Path=/; SameSite=Lax"; } catch {}
+    }
+    window.addEventListener("pagehide", saveDisplayProgress);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) saveDisplayProgress();
+    });
+
     function updateCounter(state) {
       counterState = state;
       const now = performance.now();
@@ -252,8 +278,8 @@
           liveDisplay.ready = true;
           liveDisplay.serverWake = sWake;
           liveDisplay.serverTuck = sTuck;
-          liveDisplay.wake = Math.max(liveDisplay.wake ?? 0, sWake + (state.localWake ?? 0));
-          liveDisplay.tuck = Math.max(liveDisplay.tuck ?? 0, sTuck + (state.localTuck ?? 0));
+          liveDisplay.wake = Math.max(liveDisplay.wake ?? 0, sWake);
+          liveDisplay.tuck = Math.max(liveDisplay.tuck ?? 0, sTuck);
           liveDisplay.participants = Math.max(liveDisplay.participants ?? 0, sPart);
           liveDisplay.lastSnapAt = now;
           liveDisplay.lastFrameAt = now;
@@ -287,6 +313,7 @@
           liveDisplay.participants = Math.max(liveDisplay.participants ?? 0, sPart);
         }
       }
+      saveDisplayProgress();
       updateSyncUI();
     }
 
@@ -1648,6 +1675,7 @@
         try { localStorage.setItem("wqf_2026_hd2d_votes", JSON.stringify(st.votes)); } catch {}
         syncCloud(kind);
       }
+      saveDisplayProgress();
       updateSyncUI();
 
       const q = document.getElementById("bedQuote");

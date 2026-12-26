@@ -74,9 +74,18 @@
     const endpoint = apiBase.trim().replace(/\/+$/, '');
     const prefix = 'year-counter-v1:' + endpoint + ':';
     const identityKey = prefix + 'device';
+    const localCountsKey = prefix + 'local-counts';
     const outboxPrefix = prefix + 'batch:';
     const outbox = new Map();
     const earlyClicks = [];
+    let savedLocalCounts = { wake: 0, tuck: 0 };
+    try {
+      const saved = JSON.parse(readStorage(localCountsKey) || readCookie('wqf_2026_clicks') || 'null');
+      if (saved && Number.isSafeInteger(saved.wake) && saved.wake >= 0
+        && Number.isSafeInteger(saved.tuck) && saved.tuck >= 0) {
+        savedLocalCounts = { wake: saved.wake, tuck: saved.tuck };
+      }
+    } catch {}
     const state = {
       participants: null,
       wakeParticipants: null,
@@ -85,8 +94,8 @@
       asOf: null,
       clicksAsOf: null,
       version: null,
-      localWake: 0,
-      localTuck: 0,
+      localWake: savedLocalCounts.wake,
+      localTuck: savedLocalCounts.tuck,
       pending: 0,
       connection: endpoint ? 'connecting' : 'local',
     };
@@ -442,6 +451,9 @@
       if (kind !== 'wake' && kind !== 'tuck') return { ...state };
       if (kind === 'wake') state.localWake++;
       else state.localTuck++;
+      const localCounts = JSON.stringify({ wake: state.localWake, tuck: state.localTuck });
+      writeStorage(localCountsKey, localCounts);
+      writeCookie('wqf_2026_clicks', localCounts);
       if (active && endpoint) {
         if (deviceId) queueClick(kind);
         else if (startingIdentity) earlyClicks.push(kind);
