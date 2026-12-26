@@ -1840,9 +1840,14 @@
 
       const local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
       const experiment = local && new URLSearchParams(location.search).get("counter-lab") === "1";
-      const apiBase = experiment ? "http://" + location.hostname + ":8787/api/v1" : GAME_CONFIG.counterApi.apiBase;
+      const production = ["newbeginning574.top", "www.newbeginning574.top"].includes(location.hostname);
+      const productionApi = production ? "https://api.newbeginning574.top/api/v1" : "";
+      let apiBase = GAME_CONFIG.counterApi.apiBase ?? productionApi;
+      if (experiment) apiBase = "http://" + location.hostname + ":8787/api/v1";
+
       if (apiBase && globalThis.YearCounter) {
         counter = YearCounter.create({ apiBase, onChange: updateCounter });
+        if (st.phase === "fireworks" || st.phase === "bedroom") counter.start();
         updateSyncUI();
       } else {
         syncCloud();
