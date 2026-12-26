@@ -181,15 +181,20 @@
         pressBounce: 0, // spring dip when landing
         openT: 0,       // 0 closed -> 1 flipped open
         partnerPopT: 0,
-        clapSpark: 0
+        clapSpark: 0,
+        rippleR: 0,
+        rippleAlpha: 0
       },
       bedroom: {
         bedShake: 0,
         alarmRing: 0,
         screenShake: 0,
         tuckLevel: 0,
-        hearts: 0
+        hearts: 0,
+        wakeCombo: 0,
+        lastWakeAt: 0
       },
+      rockets: [],
       particles: [],
       votes: {
         wake: GAME_CONFIG.counterApi.fallbackWake,
@@ -289,12 +294,15 @@
       ctx.closePath();
     }
 
-    // Draw refined HD-2D storybook Q-version character (soft shading, zero jagged blur)
-    function drawHDChar(sx, sy, pal, pose = "idle", flip = false) {
+    // Draw refined HD-2D storybook Q-version character (breathing, blinking, swaying scarf, squash & stretch)
+    function drawHDChar(sx, sy, pal, pose = "idle", flip = false, stretchY = 1) {
       ctx.save();
       ctx.translate(sx, sy);
       const slot = pal.id ? "character." + pal.id : "character.qingfeng." + pose;
-      if (flip) ctx.scale(-1, 1);
+      const breath = pose === "idle" ? Math.sin(st.tick * 0.08 + (pal.id ? 1.4 : 0)) * 0.025 : 0;
+      const scaleY = stretchY + breath;
+      const scaleX = (1 / Math.sqrt(scaleY)) * (flip ? -1 : 1);
+      ctx.scale(scaleX, scaleY);
       if (paintImage(slot, -24, -63, 48, 64)
         || (!pal.id && pose !== "idle" && paintImage("character.qingfeng.idle", -24, -63, 48, 64))) {
         ctx.restore();
@@ -328,7 +336,7 @@
         // Raised front arm for high-five
         ctx.save();
         ctx.translate(10, -25);
-        ctx.rotate(-0.75);
+        ctx.rotate(-0.75 + Math.sin(st.tick * 0.22) * 0.06);
         roundRect(-3, -15, 7, 16, 3.5);
         ctx.fill();
         ctx.fillStyle = "#fce2c8";
@@ -346,13 +354,16 @@
         ctx.beginPath(); ctx.arc(-12, -12, 3, 0, Math.PI * 2); ctx.arc(12, -12, 3, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Warm Scarf
+      // Warm Scarf (tail gently sways in the breeze!)
       ctx.fillStyle = pal.scarf;
       roundRect(-11, -33, 22, 6.5, 3);
       ctx.fill();
-      // Scarf tail
-      roundRect(4, -30, 5, 10, 2.5);
+      ctx.save();
+      ctx.translate(6.5, -30);
+      ctx.rotate(Math.sin(st.tick * 0.1 + (pal.id ? 2 : 0)) * 0.16);
+      roundRect(-2.5, 0, 5, 10, 2.5);
       ctx.fill();
+      ctx.restore();
 
       // Head
       ctx.fillStyle = "#fce2c8";
@@ -374,18 +385,29 @@
       ctx.arc(8, -48.5, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Eyes & rosy cheeks
-      ctx.fillStyle = "#1d2622";
-      ctx.beginPath();
-      ctx.arc(-4.5, -42, 1.9, 0, Math.PI * 2);
-      ctx.arc(4.8, -42, 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      // Eye sparkle
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(-5.1, -42.7, 0.7, 0, Math.PI * 2);
-      ctx.arc(4.2, -42.7, 0.7, 0, Math.PI * 2);
-      ctx.fill();
+      // Natural blinking eyes & rosy cheeks
+      const blinkCycle = (st.tick + (pal.id ? 95 : 0)) % 210;
+      const isBlinking = blinkCycle > 202;
+      if (isBlinking) {
+        ctx.strokeStyle = "#1d2622";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-6.5, -42); ctx.lineTo(-2.5, -42);
+        ctx.moveTo(2.8, -42); ctx.lineTo(6.8, -42);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#1d2622";
+        ctx.beginPath();
+        ctx.arc(-4.5, -42, 1.9, 0, Math.PI * 2);
+        ctx.arc(4.8, -42, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-5.1, -42.7, 0.7, 0, Math.PI * 2);
+        ctx.arc(4.2, -42.7, 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // Blush
       ctx.fillStyle = "rgba(235, 130, 118, 0.5)";
       ctx.beginPath();
@@ -629,42 +651,67 @@
       const py = sy(st.player.wy);
       const hopLift = st.player.hopT < 1 ? Math.sin(st.player.hopT * Math.PI) * 48 : 0;
 
+      // Golden ripple ring on landing / tile open
+      if (st.tileAnim.rippleAlpha > 0.02) {
+        st.tileAnim.rippleR += 2.6;
+        st.tileAnim.rippleAlpha *= 0.91;
+        ctx.save();
+        ctx.strokeStyle = `rgba(245, 194, 76, ${st.tileAnim.rippleAlpha.toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(sx(curNode.wx), sy(curNode.wy) + 2, st.tileAnim.rippleR, st.tileAnim.rippleR * 0.52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Render characters on current tile
       if (st.phase === "tile_sleep") {
         if (st.tileAnim.openT < 1) st.tileAnim.openT = Math.min(1, st.tileAnim.openT + 0.08);
         if (st.tileAnim.openT < 0.5) {
-          drawHDChar(px, py - 4, QF_PAL, "jump", st.player.facingLeft);
+          drawHDChar(px, py - 4, QF_PAL, "jump", st.player.facingLeft, 1.12);
         }
       } else if (st.phase === "tile_open") {
         if (st.tileAnim.openT < 1) st.tileAnim.openT = Math.min(1, st.tileAnim.openT + 0.085);
         if (st.tileAnim.openT > 0.35 && st.tileAnim.partnerPopT < 1) {
           st.tileAnim.partnerPopT = Math.min(1, st.tileAnim.partnerPopT + 0.08);
           if (st.tileAnim.partnerPopT >= 1 && st.tileAnim.clapSpark === 0) {
-            st.tileAnim.clapSpark = 34;
-            spawnBurst(curNode.wx, curNode.wy - 34, ["#f5c24c", "#cf4c3a", "#fcf9f2"], 16, true);
+            st.tileAnim.clapSpark = 40;
+            st.tileAnim.rippleR = 14;
+            st.tileAnim.rippleAlpha = 0.95;
+            spawnBurst(curNode.wx, curNode.wy - 34, ["#f5c24c", "#cf4c3a", "#fcf9f2", "#22604c"], 20, true);
           }
         }
-        const popLift = Math.sin(st.tileAnim.partnerPopT * Math.PI) * 34;
+        const popLift = Math.sin(st.tileAnim.partnerPopT * Math.PI) * 38;
         const clapped = st.tileAnim.partnerPopT >= 1;
         const bob = clapped ? Math.sin(st.tick * 0.12) * 2 : 0;
 
-        drawHDChar(sx(curNode.wx) - 18, sy(curNode.wy) - 4 + bob, QF_PAL, clapped ? "clap" : "idle", false);
+        drawHDChar(sx(curNode.wx) - 18, sy(curNode.wy) - 4 + bob, QF_PAL, clapped ? "clap" : "idle", false, 1);
         if (curNode.data.partner && st.tileAnim.partnerPopT > 0) {
-          drawHDChar(sx(curNode.wx) + 19, sy(curNode.wy) - 4 - popLift + bob, curNode.data.partner, clapped ? "clap" : "jump", true);
+          drawHDChar(sx(curNode.wx) + 19, sy(curNode.wy) - 4 - popLift + bob, curNode.data.partner, clapped ? "clap" : "jump", true, clapped ? 1 : 1.1);
         }
 
-        // Crisp high-five badge (Retina text, zero blur!)
+        // Crisp high-five ring & badge
         if (st.tileAnim.clapSpark > 0) {
           st.tileAnim.clapSpark--;
+          const p = 1 - st.tileAnim.clapSpark / 40;
+          ctx.save();
+          ctx.strokeStyle = `rgba(207, 76, 58, ${(1 - p) * 0.8})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx(curNode.wx), sy(curNode.wy) - 34, 8 + p * 26, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.fillStyle = "#cf4c3a";
           ctx.font = "800 14px -apple-system, BlinkMacSystemFont, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("★ 击掌！", sx(curNode.wx), sy(curNode.wy) - 68);
-          ctx.textAlign = "left";
+          ctx.fillText("★ 啪！击掌！", sx(curNode.wx), sy(curNode.wy) - 68 - p * 10);
+          ctx.restore();
         }
       } else {
         const pose = st.player.hopT < 1 ? "jump" : "idle";
-        drawHDChar(px, py - 4 - hopLift + st.tileAnim.pressBounce, QF_PAL, pose, st.player.facingLeft);
+        const stretch = st.player.hopT < 1
+          ? (st.player.hopT < 0.25 || st.player.hopT > 0.75 ? 1.12 : 0.94)
+          : (st.tileAnim.pressBounce > 1 ? 0.86 : 1);
+        drawHDChar(px, py - 4 - hopLift + st.tileAnim.pressBounce, QF_PAL, pose, st.player.facingLeft, stretch);
       }
 
       // Draw seasonal ambient weather particles (rain / fireflies / leaves / snow)
@@ -718,18 +765,51 @@
         ctx.fill();
       }
 
-      if (st.tick % 24 === 0) {
-        const fx = 60 + Math.random() * (W - 120);
-        const fy = 110 + Math.random() * (H * 0.34);
-        const cols = [["#f7c959", "#ff7c66", "#fff6d9"], ["#7ee0b8", "#b3f0d8", "#ffffff"], ["#9cc4ff", "#e8b3ff", "#ffffff"]][Math.floor(Math.random() * 3)];
-        spawnBurst(fx, fy, cols, 24, false);
-        sfx.firework();
+      // Launch rising firework rockets with glowing trails!
+      if (st.tick % 20 === 0) {
+        const palettes = [
+          ["#f7c959", "#ff7c66", "#fff6d9"],
+          ["#7ee0b8", "#b3f0d8", "#ffffff"],
+          ["#9cc4ff", "#e8b3ff", "#ffffff"]
+        ];
+        st.rockets.push({
+          x: 60 + Math.random() * (W - 120),
+          y: H * 0.78,
+          vx: (Math.random() - 0.5) * 1.1,
+          vy: -(7.2 + Math.random() * 2.4),
+          targetY: 110 + Math.random() * (H * 0.28),
+          cols: palettes[Math.floor(Math.random() * palettes.length)]
+        });
       }
 
-      // Rooftop silhouette + Qingfeng watching
+      st.rockets = st.rockets.filter((rk) => {
+        rk.x += rk.vx;
+        rk.y += rk.vy;
+        rk.vy += 0.11;
+        // Rocket trail glow
+        ctx.strokeStyle = "rgba(255, 228, 156, 0.75)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(rk.x, rk.y);
+        ctx.lineTo(rk.x - rk.vx * 4, rk.y - rk.vy * 3.5);
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(rk.x, rk.y, 2.5, 0, Math.PI * 2); ctx.fill();
+
+        if (rk.y <= rk.targetY || rk.vy >= -0.6) {
+          spawnBurst(rk.x, rk.y, rk.cols, 28, false);
+          spawnBurst(rk.x, rk.y, ["#ffffff", rk.cols[0]], 10, false);
+          sfx.firework();
+          return false;
+        }
+        return true;
+      });
+
+      // Rooftop silhouette + happy hopping Qingfeng watching fireworks!
       ctx.fillStyle = "#14202b";
       ctx.fillRect(0, H * 0.78, W, H * 0.22);
-      drawHDChar(W / 2, H * 0.78 + 2, QF_PAL, "idle", false);
+      const cheerHop = Math.abs(Math.sin(st.tick * 0.14)) * 12;
+      drawHDChar(W / 2, H * 0.78 + 2 - cheerHop, QF_PAL, cheerHop > 5 ? "jump" : "clap", false, 1);
 
       drawParticles((x) => x, (y) => y);
     }
@@ -793,9 +873,24 @@
       roundRect(nsX + 7, nsY + 9, 44, 18, 4); ctx.fill();
 
       const ringJ = st.bedroom.alarmRing > 0 ? Math.sin(st.tick * 2.8) * 4 : 0;
+      const isRinging = st.bedroom.alarmRing > 0;
       if (st.bedroom.alarmRing > 0) st.bedroom.alarmRing--;
       const cx = nsX + 29 + ringJ;
       const cy = nsY - 16;
+      // Expanding soundwave arcs when alarm rings!
+      if (isRinging) {
+        const wv = (st.tick % 18) / 18;
+        ctx.save();
+        ctx.strokeStyle = `rgba(207, 76, 58, ${(1 - wv) * 0.85})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 4, 22 + wv * 18, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy - 4, 28 + wv * 22, -Math.PI * 0.8, -Math.PI * 0.2);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (!paintImage("scene.alarm", cx - 20, cy - 20, 40, 40)) {
         // Bells
         ctx.fillStyle = "#e59b32";
@@ -959,10 +1054,54 @@
         .join("");
     }
 
+    const comicBubbles = document.getElementById("comicBubbles");
+
+    function clearComicBubbles() {
+      if (comicBubbles) comicBubbles.replaceChildren();
+    }
+
+    function showComicBubbles(card, mode) {
+      if (!comicBubbles) return;
+      comicBubbles.replaceChildren();
+      if (!card) return;
+      if (card.dialogue) {
+        const b1 = document.createElement("div");
+        b1.className = "comic-bubble left";
+        b1.innerHTML = `<span class="cb-speaker">青峰</span>${card.dialogue.qf.replace(/</g, "&lt;")}`;
+        const b2 = document.createElement("div");
+        b2.className = "comic-bubble right";
+        b2.innerHTML = `<span class="cb-speaker">${card.dialogue.partnerName.replace(/</g, "&lt;")}</span>${card.dialogue.partner.replace(/</g, "&lt;")}`;
+        comicBubbles.append(b1, b2);
+        requestAnimationFrame(() => {
+          setTimeout(() => b1.classList.add("pop"), 80);
+          setTimeout(() => b2.classList.add("pop"), 460);
+        });
+      } else if (card.sleepLine || mode === "sleep") {
+        const line = card.sleepLine || "Zzz… 休眠充电中…";
+        const bc = document.createElement("div");
+        bc.className = "comic-bubble cloud";
+        bc.innerHTML = `<span class="cb-speaker">被窝梦话</span>${line.replace(/</g, "&lt;")}`;
+        comicBubbles.append(bc);
+        requestAnimationFrame(() => setTimeout(() => bc.classList.add("pop"), 120));
+      }
+    }
+
+    function spawnFloatText(text, kind, xPct = 50, yPct = 70) {
+      if (!comicBubbles) return;
+      const el = document.createElement("div");
+      el.className = "float-fx " + kind;
+      el.textContent = text;
+      el.style.left = (xPct + (Math.random() - 0.5) * 16) + "%";
+      el.style.top = yPct + "%";
+      comicBubbles.append(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
     function hideBottomUI() {
       flipPromptBtn.classList.add("hidden");
       storySheet.classList.remove("visible");
       storySheet.classList.add("hidden");
+      clearComicBubbles();
     }
 
     function hopToMonth(idx) {
@@ -990,7 +1129,12 @@
 
     function onLandOnTile() {
       const m = GAME_CONFIG.months[st.monthIdx];
+      const n = NODES[st.monthIdx];
       st.tileAnim.pressBounce = 9; // Spring dip on landing!
+      st.tileAnim.rippleR = 12;
+      st.tileAnim.rippleAlpha = 0.85;
+      // Soft landing dust puffs
+      spawnBurst(n.wx, n.wy + 2, ["#ffffff", "#efe8d8", "#dce8df"], 8, true);
       st.phase = "tile_wait";
       flipPromptBtn.textContent = m.mode === "sleep" ? `踩开 ${m.month} 月休眠格` : `踩开 ${m.month} 月机关格！`;
       flipPromptBtn.classList.remove("hidden");
@@ -1033,6 +1177,12 @@
       evDate.textContent = c.date;
       evHeading.textContent = c.heading;
       evBody.textContent = c.body;
+
+      // Trigger smooth slide-in on card switch & sync overhead comic speech bubbles!
+      eventCardBox.classList.remove("card-anim");
+      void eventCardBox.offsetWidth;
+      eventCardBox.classList.add("card-anim");
+      showComicBubbles(c, m.mode);
 
       evDialogue.replaceChildren();
       if (c.dialogue) {
@@ -1148,18 +1298,28 @@
 
       const q = document.getElementById("bedQuote");
       if (kind === "wake") {
+        const now = Date.now();
+        st.bedroom.wakeCombo = (now - st.bedroom.lastWakeAt < 1800) ? st.bedroom.wakeCombo + 1 : 1;
+        st.bedroom.lastWakeAt = now;
         slamBtn.classList.add("pressed");
         setTimeout(() => slamBtn.classList.remove("pressed"), 110);
         st.bedroom.bedShake = 24;
-        st.bedroom.alarmRing = 30;
+        st.bedroom.alarmRing = 34;
         st.bedroom.screenShake = 12;
-        spawnBurst(W / 2 + 115, H * 0.62 - 74, ["#cf4c3a", "#f5c24c", "#fff6d9"], 16, false);
+        spawnBurst(W / 2 + 115, H * 0.62 - 74, ["#cf4c3a", "#f5c24c", "#fff6d9"], 18, false);
+        const comboMsg = st.bedroom.wakeCombo >= 5
+          ? `连击 ×${st.bedroom.wakeCombo}！闹钟要拍烂啦！`
+          : st.bedroom.wakeCombo >= 2
+          ? `啪！连击 ×${st.bedroom.wakeCombo}！`
+          : "啪！叫起床 +1";
+        spawnFloatText(comboMsg, "wake", 50, 68);
         sfx.slam();
         q.textContent = GAME_CONFIG.wakeReplies[Math.floor(Math.random() * GAME_CONFIG.wakeReplies.length)];
       } else {
         st.bedroom.tuckLevel = Math.min(6, st.bedroom.tuckLevel + 1);
         st.bedroom.hearts = 30;
         spawnBurst(W / 2 - 20, H * 0.62 - 44, ["#7ea6d6", "#e0efe9", "#f28c7d"], 12, false);
+        spawnFloatText("盖好被子 +1 ♥", "tuck", 44, 72);
         sfx.tuck();
         q.textContent = GAME_CONFIG.tuckReplies[Math.floor(Math.random() * GAME_CONFIG.tuckReplies.length)];
       }
