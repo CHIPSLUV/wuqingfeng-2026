@@ -216,29 +216,127 @@
 
     let counter = null;
     let counterState = null;
-    let shownWake = null;
-    let shownTuck = null;
-    let clickAnimation;
     const participantLine = document.getElementById("participantLine");
     const recentLine = document.getElementById("recentLine");
+    const liveDisplay = {
+      ready: false,
+      wake: null,
+      tuck: null,
+      participants: null,
+      shownWakeInt: null,
+      shownTuckInt: null,
+      serverWake: 0,
+      serverTuck: 0,
+      lastSnapAt: 0,
+      wakeRateMs: 0,
+      tuckRateMs: 0,
+      driftWake: 0,
+      driftTuck: 0,
+      lastFrameAt: 0,
+      localWokeOnce: false
+    };
+    try {
+      liveDisplay.localWokeOnce = localStorage.getItem("wqf_2026_woke_once") === "1";
+    } catch {}
 
     function updateCounter(state) {
       counterState = state;
+      const now = performance.now();
       if (state.wake !== null && state.tuck !== null) {
-        const first = shownWake === null || shownTuck === null;
-        const fromWake = shownWake ?? state.wake;
-        const fromTuck = shownTuck ?? state.tuck;
-        if (!clickAnimation || clickAnimation.wake !== state.wake || clickAnimation.tuck !== state.tuck) {
-          if (first || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            shownWake = state.wake;
-            shownTuck = state.tuck;
-            clickAnimation = null;
-          } else if (fromWake !== state.wake || fromTuck !== state.tuck) {
-            clickAnimation = { wake: state.wake, tuck: state.tuck, fromWake, fromTuck, start: performance.now() };
+        const sWake = state.wake;
+        const sTuck = state.tuck;
+        const sPart = state.wakeParticipants ?? 0;
+
+        if (!liveDisplay.ready) {
+          liveDisplay.ready = true;
+          liveDisplay.serverWake = sWake;
+          liveDisplay.serverTuck = sTuck;
+          liveDisplay.wake = Math.max(liveDisplay.wake ?? 0, sWake + (state.localWake ?? 0));
+          liveDisplay.tuck = Math.max(liveDisplay.tuck ?? 0, sTuck + (state.localTuck ?? 0));
+          liveDisplay.participants = Math.max(liveDisplay.participants ?? 0, sPart);
+          liveDisplay.lastSnapAt = now;
+          liveDisplay.lastFrameAt = now;
+        } else {
+          const dt = Math.max(4_000, now - liveDisplay.lastSnapAt);
+          const dWake = Math.max(0, sWake - liveDisplay.serverWake);
+          const dTuck = Math.max(0, sTuck - liveDisplay.serverTuck);
+
+          if (dWake > 0 || dTuck > 0) {
+            const instWakeRate = Math.min(0.025, dWake / dt);
+            const instTuckRate = Math.min(0.025, dTuck / dt);
+            liveDisplay.wakeRateMs = liveDisplay.wakeRateMs > 0
+              ? liveDisplay.wakeRateMs * 0.4 + instWakeRate * 0.6
+              : instWakeRate;
+            liveDisplay.tuckRateMs = liveDisplay.tuckRateMs > 0
+              ? liveDisplay.tuckRateMs * 0.4 + instTuckRate * 0.6
+              : instTuckRate;
+            liveDisplay.serverWake = sWake;
+            liveDisplay.serverTuck = sTuck;
+            liveDisplay.driftWake = 0;
+            liveDisplay.driftTuck = 0;
+            liveDisplay.lastSnapAt = now;
+          } else if (now - liveDisplay.lastSnapAt >= 12_000) {
+            // Gently taper ambient rate when no new global activity arrived in the latest window
+            liveDisplay.wakeRateMs *= 0.55;
+            liveDisplay.tuckRateMs *= 0.55;
+            if (liveDisplay.wakeRateMs < 0.00005) liveDisplay.wakeRateMs = 0;
+            if (liveDisplay.tuckRateMs < 0.00005) liveDisplay.tuckRateMs = 0;
+            liveDisplay.lastSnapAt = now;
           }
+          liveDisplay.participants = Math.max(liveDisplay.participants ?? 0, sPart);
         }
       }
       updateSyncUI();
+    }
+
+    function stepLiveDisplay(now) {
+      if (!counter || !liveDisplay.ready || st.phase !== "bedroom") {
+        liveDisplay.lastFrameAt = now;
+        return;
+      }
+      const dt = Math.min(200, Math.max(0, now - (liveDisplay.lastFrameAt || now)));
+      liveDisplay.lastFrameAt = now;
+      if (dt <= 0) return;
+
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        liveDisplay.wake = Math.max(liveDisplay.wake, liveDisplay.serverWake);
+        liveDisplay.tuck = Math.max(liveDisplay.tuck, liveDisplay.serverTuck);
+      } else {
+        // Wake: glide smoothly up to real server total, or gently continue at previous interval's growth rate
+        if (liveDisplay.serverWake > liveDisplay.wake) {
+          const catchup = Math.max(liveDisplay.wakeRateMs, (liveDisplay.serverWake - liveDisplay.wake) / 4_000, 0.0004);
+          liveDisplay.wake = Math.min(liveDisplay.serverWake, liveDisplay.wake + catchup * dt);
+        } else if (liveDisplay.wakeRateMs > 0) {
+          const maxDrift = Math.max(6, liveDisplay.wakeRateMs * 14_000);
+          if (liveDisplay.driftWake < maxDrift) {
+            const inc = liveDisplay.wakeRateMs * 0.65 * dt;
+            liveDisplay.wake += inc;
+            liveDisplay.driftWake += inc;
+          }
+        }
+
+        // Tuck: same smooth monotonic progression
+        if (liveDisplay.serverTuck > liveDisplay.tuck) {
+          const catchup = Math.max(liveDisplay.tuckRateMs, (liveDisplay.serverTuck - liveDisplay.tuck) / 4_000, 0.0004);
+          liveDisplay.tuck = Math.min(liveDisplay.serverTuck, liveDisplay.tuck + catchup * dt);
+        } else if (liveDisplay.tuckRateMs > 0) {
+          const maxDrift = Math.max(6, liveDisplay.tuckRateMs * 14_000);
+          if (liveDisplay.driftTuck < maxDrift) {
+            const inc = liveDisplay.tuckRateMs * 0.65 * dt;
+            liveDisplay.tuck += inc;
+            liveDisplay.driftTuck += inc;
+          }
+        }
+      }
+
+      const wInt = Math.floor(liveDisplay.wake);
+      const tInt = Math.floor(liveDisplay.tuck);
+      if (wInt !== liveDisplay.shownWakeInt || tInt !== liveDisplay.shownTuckInt) {
+        liveDisplay.shownWakeInt = wInt;
+        liveDisplay.shownTuckInt = tInt;
+        updateSyncUI();
+      }
     }
 
     async function syncCloud(action = null) {
@@ -1124,14 +1222,7 @@
     }
 
     function loop() {
-      if (clickAnimation && st.phase === "bedroom") {
-        const { wake, tuck, fromWake, fromTuck, start } = clickAnimation;
-        const ratio = Math.min(1, (performance.now() - start) / 12_000);
-        shownWake = Math.floor(fromWake + (wake - fromWake) * ratio);
-        shownTuck = Math.floor(fromTuck + (tuck - fromTuck) * ratio);
-        if (ratio === 1) clickAnimation = null;
-        updateSyncUI();
-      }
+      stepLiveDisplay(performance.now());
       st.tick++;
       if (st.phase === "asset-detail") drawAssetDetail();
       else if (st.phase === "fireworks") drawFireworks();
@@ -1358,6 +1449,8 @@
       st.phase = "fireworks";
       renderHUD();
       fwBanner.classList.add("show");
+      // Pre-warm global counter snapshot during the 2.3s fireworks so numbers are ready when shutters open
+      counter?.start();
 
       setTimeout(() => {
         if (st.phase !== "fireworks") return;
@@ -1368,6 +1461,7 @@
         setTimeout(() => {
           st.phase = "bedroom";
           renderHUD();
+          liveDisplay.lastFrameAt = performance.now();
           updateSyncUI();
           counter?.start();
           windowShutters.classList.add("open");
@@ -1383,8 +1477,8 @@
     }
 
     function updateSyncUI() {
-      const wake = counter ? shownWake : st.votes.wake;
-      const tuck = counter ? shownTuck : st.votes.tuck;
+      const wake = counter ? (liveDisplay.wake === null ? null : Math.floor(liveDisplay.wake)) : st.votes.wake;
+      const tuck = counter ? (liveDisplay.tuck === null ? null : Math.floor(liveDisplay.tuck)) : st.votes.tuck;
       const total = (wake ?? 0) + (tuck ?? 0);
       const wakePercent = total ? Math.round(wake / total * 100) : 50;
       document.getElementById("wakeNum").textContent = wake === null ? "—" : wake.toLocaleString("zh-CN");
@@ -1398,24 +1492,46 @@
         return;
       }
       if (counter) {
-        const { wakeParticipants, clicksAsOf, pending, localWake, localTuck, connection } = counterState ?? {};
+        const myWake = counterState?.localWake ?? 0;
+        const myTuck = counterState?.localTuck ?? 0;
+        const partCount = liveDisplay.participants ?? counterState?.wakeParticipants ?? null;
         participantLine.hidden = false;
         recentLine.hidden = false;
-        document.getElementById("participantNum").textContent = wakeParticipants?.toLocaleString("zh-CN") ?? "—";
-        recentLine.textContent = clicksAsOf
-          ? "敲击统计截至 " + new Date(clicksAsOf).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
-          : "正在读取敲击统计";
-        const status = connection === "offline" ? "网络未连接" : pending ? pending + " 次待同步" : connection === "online" ? "已提交" : "正在连接";
-        syncStatus.textContent = "你已互动 " + ((localWake ?? 0) + (localTuck ?? 0)) + " 次 · " + status;
+        document.getElementById("participantNum").textContent = partCount === null ? "—" : partCount.toLocaleString("zh-CN");
+        recentLine.textContent = "全网歌迷实时叫醒中";
+        if (myWake + myTuck === 0) {
+          syncStatus.textContent = "快拍响大闹钟，叫醒休眠中的青峰！";
+        } else if (myWake > 0 && myTuck > 0) {
+          syncStatus.textContent = `你已拍响 ${myWake} 次闹钟 · 盖了 ${myTuck} 次被子`;
+        } else if (myWake > 0) {
+          syncStatus.textContent = `你已拍响 ${myWake} 次闹钟`;
+        } else {
+          syncStatus.textContent = `你已悄悄帮他盖了 ${myTuck} 次被子`;
+        }
         return;
       }
-      syncStatus.textContent = "你已互动 " + st.votes.myCount + " 次 · "
-        + (st.votes.cloudSynced ? "全网计数" : "本地计数");
+      syncStatus.textContent = st.votes.myCount > 0
+        ? `你已互动 ${st.votes.myCount} 次`
+        : "快拍响大闹钟，叫醒休眠中的青峰！";
     }
 
     function voteBedroom(kind) {
-      if (counter) counter.record(kind);
-      else if (!previewMode) {
+      if (counter) {
+        counter.record(kind);
+        // Immediate optimistic +1 on screen so every tap feels instant with zero sync lag
+        if (kind === "wake") {
+          liveDisplay.wake = (liveDisplay.wake ?? (counterState?.wake ?? 0)) + 1;
+          liveDisplay.shownWakeInt = Math.floor(liveDisplay.wake);
+          if (!liveDisplay.localWokeOnce) {
+            liveDisplay.localWokeOnce = true;
+            try { localStorage.setItem("wqf_2026_woke_once", "1"); } catch {}
+            liveDisplay.participants = Math.max(liveDisplay.participants ?? 0, (counterState?.wakeParticipants ?? 0) + 1);
+          }
+        } else {
+          liveDisplay.tuck = (liveDisplay.tuck ?? (counterState?.tuck ?? 0)) + 1;
+          liveDisplay.shownTuckInt = Math.floor(liveDisplay.tuck);
+        }
+      } else if (!previewMode) {
         st.votes[kind]++;
         st.votes.myCount++;
         try { localStorage.setItem("wqf_2026_hd2d_votes", JSON.stringify(st.votes)); } catch {}
