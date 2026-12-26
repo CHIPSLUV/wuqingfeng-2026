@@ -20,6 +20,31 @@
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
   }
 
+  const cookieUidKey = 'wqf_2026_uid';
+
+  function readCookie(name) {
+    try {
+      const prefix = name + '=';
+      const parts = (document.cookie || '').split(';');
+      for (const part of parts) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(prefix)) return decodeURIComponent(trimmed.slice(prefix.length));
+      }
+    } catch {
+      // Cookie access may be blocked in sandboxed frames.
+    }
+    return undefined;
+  }
+
+  function writeCookie(name, value) {
+    try {
+      document.cookie = name + '=' + encodeURIComponent(value) + '; Max-Age=31536000; Path=/; SameSite=Lax';
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function readStorage(key) {
     try {
       return window.localStorage.getItem(key);
@@ -317,11 +342,20 @@
 
     function loadIdentity() {
       function storedOrNewIdentity() {
-        const saved = readStorage(identityKey);
-        if (uuidPattern.test(saved)) return saved;
+        const fromStorage = readStorage(identityKey);
+        const fromCookie = readCookie(cookieUidKey);
+        const existing = uuidPattern.test(fromStorage)
+          ? fromStorage
+          : (uuidPattern.test(fromCookie) ? fromCookie : null);
+        if (existing) {
+          if (fromStorage !== existing) writeStorage(identityKey, existing);
+          if (fromCookie !== existing) writeCookie(cookieUidKey, existing);
+          return existing;
+        }
         const generated = newUuid();
         writeStorage(identityKey, generated);
-        return readStorage(identityKey) || generated;
+        writeCookie(cookieUidKey, generated);
+        return readStorage(identityKey) || readCookie(cookieUidKey) || generated;
       }
 
       function finish(id) {

@@ -236,7 +236,8 @@
       localWokeOnce: false
     };
     try {
-      liveDisplay.localWokeOnce = localStorage.getItem("wqf_2026_woke_once") === "1";
+      liveDisplay.localWokeOnce = localStorage.getItem("wqf_2026_woke_once") === "1"
+        || /(?:^|;\s*)wqf_2026_woke=1(?:;|$)/.test(document.cookie || "");
     } catch {}
 
     function updateCounter(state) {
@@ -1524,7 +1525,10 @@
           liveDisplay.shownWakeInt = Math.floor(liveDisplay.wake);
           if (!liveDisplay.localWokeOnce) {
             liveDisplay.localWokeOnce = true;
-            try { localStorage.setItem("wqf_2026_woke_once", "1"); } catch {}
+            try {
+              localStorage.setItem("wqf_2026_woke_once", "1");
+              document.cookie = "wqf_2026_woke=1; Max-Age=31536000; Path=/; SameSite=Lax";
+            } catch {}
             liveDisplay.participants = Math.max(liveDisplay.participants ?? 0, (counterState?.wakeParticipants ?? 0) + 1);
           }
         } else {
