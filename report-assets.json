@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "replacements": {
-    "counter.apiBase": "https://wqf-2026-counter-do.1009969207.workers.dev/api/v1"
+    "counter.apiBase": "https://api.qinghome.top/api/v1"
   }
 }
