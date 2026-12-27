@@ -1393,16 +1393,21 @@
     const windowShutters = document.getElementById("windowShutters");
     const bedroomLayer = document.getElementById("bedroomLayer");
     const slamBtn = document.getElementById("slamBtn");
+    const skipBtn = document.getElementById("skipBtn");
 
     function renderHUD() {
       if (st.phase === "bedroom") hudMonthText.textContent = "青 Home 卧室";
       else if (st.phase === "fireworks") hudMonthText.textContent = "2026 岁末";
       else hudMonthText.textContent = `${st.monthIdx + 1} 月 / 12 月`;
 
+      if (skipBtn) {
+        skipBtn.classList.toggle("hidden", st.phase === "bedroom" || st.phase === "fireworks");
+      }
+
       hudDots.innerHTML = GAME_CONFIG.months
         .map((_, i) => {
           const cls = st.phase === "bedroom" || i < st.monthIdx ? "h-dot done" : i === st.monthIdx ? "h-dot now" : "h-dot";
-          return `<span class="${cls}"></span>`;
+          return `<button type="button" class="${cls}" data-midx="${i}" aria-label="跳去 ${i + 1} 月" title="跳去 ${i + 1} 月"></button>`;
         })
         .join("");
     }
@@ -1458,6 +1463,14 @@
     }
 
     function hopToMonth(idx) {
+      if (st.phase === "bedroom" || st.phase === "fireworks") {
+        counter?.stop();
+        fwBanner.classList.remove("show");
+        windowShutters.classList.remove("active", "open");
+        bedroomLayer.classList.remove("show");
+        bedroomLayer.classList.add("hidden");
+      }
+      coverScreen.classList.add("away");
       const target = NODES[idx];
       st.player.facingLeft = target.wx < st.player.wx;
       st.monthIdx = idx;
@@ -1724,22 +1737,29 @@
     });
 
     flipPromptBtn.addEventListener("click", openCurrentTile);
+    hudDots.addEventListener("click", (e) => {
+      const dot = e.target.closest("[data-midx]");
+      if (!dot) return;
+      const idx = Number(dot.dataset.midx);
+      if (idx >= 0 && idx < NODES.length) hopToMonth(idx);
+    });
     canvas.addEventListener("click", (e) => {
       if (st.phase === "cover" || st.phase === "fireworks" || st.phase === "bedroom" || st.phase === "hop") return;
       const rect = canvas.getBoundingClientRect();
       const clickX = e.clientX - rect.left;
       const clickY = e.clientY - rect.top;
-      // Check if user tapped any visible stepping stone (current tile opens, visited tile jumps back!)
+      // Allow tapping ANY visible stepping stone (ahead or behind!) to jump straight there
       for (let i = 0; i < NODES.length; i++) {
         const n = NODES[i];
         const nx = W / 2 + (n.wx - st.camX);
         const ny = H * 0.44 + (n.wy - st.camY);
-        if (Math.abs(clickX - nx) <= 44 && Math.abs(clickY - ny) <= 30) {
-          if (i === st.monthIdx && st.phase === "tile_wait") { openCurrentTile(); return; }
-          if (i < st.monthIdx || (i === st.monthIdx + 1 && (st.phase === "tile_open" || st.phase === "tile_sleep"))) {
-            hopToMonth(i);
+        if (Math.abs(clickX - nx) <= 46 && Math.abs(clickY - ny) <= 32) {
+          if (i === st.monthIdx) {
+            if (st.phase === "tile_wait") openCurrentTile();
             return;
           }
+          hopToMonth(i);
+          return;
         }
       }
       if (st.phase === "tile_wait") openCurrentTile();
@@ -1855,7 +1875,7 @@
 
       if (location.protocol !== "file:") {
         const request = new AbortController();
-        const timeout = setTimeout(() => request.abort(), 2400);
+        const timeout = setTimeout(() => request.abort(), 5000);
         try {
           const response = await fetch("./report-assets.json", { cache: "no-cache", signal: request.signal });
           if (response.ok) selectManifest(await response.json());
@@ -1868,14 +1888,15 @@
 
       const local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
       const experiment = local && new URLSearchParams(location.search).get("counter-lab") === "1";
-      const production = ["newbeginning574.top", "www.newbeginning574.top"].includes(location.hostname);
+      const production = ["newbeginning574.top", "www.newbeginning574.top", "qinghome.top", "www.qinghome.top"].includes(location.hostname);
       const productionApi = production ? "https://api.newbeginning574.top/api/v1" : "";
       let apiBase = GAME_CONFIG.counterApi.apiBase ?? productionApi;
       if (experiment) apiBase = "http://" + location.hostname + ":8787/api/v1";
 
       if (apiBase && globalThis.YearCounter) {
         counter = YearCounter.create({ apiBase, onChange: updateCounter });
-        if (st.phase === "fireworks" || st.phase === "bedroom") counter.start();
+        // Start fetching global snapshot immediately on page load so mobile networks have plenty of time before bedroom
+        counter.start();
         updateSyncUI();
       } else {
         syncCloud();
